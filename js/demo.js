@@ -165,7 +165,8 @@ const S0 = ov.get();
 $("o-more").checked = S0.more; $("o-more").addEventListener("change", (e) => ov.set({ more: e.target.checked }));
 $("o-up").addEventListener("click", () => ov.set({ unit: ov.get().unit + 1 }));
 $("o-down").addEventListener("click", () => ov.set({ unit: ov.get().unit - 1 }));
-$("o-op").value = S0.op; $("o-op").addEventListener("input", (e) => ov.set({ op: +e.target.value }));
+const opShow = (v) => { $("o-op").value = v; $("o-op-v").textContent = v + "%"; $("o-op").setAttribute("aria-valuetext", v + " percent"); };
+opShow(S0.op); $("o-op").addEventListener("input", (e) => { opShow(+e.target.value); ov.set({ op: +e.target.value }); });
 $("o-ext").checked = S0.ext; $("o-ext").addEventListener("change", (e) => ov.set({ ext: e.target.checked }));
 $("o-free").checked = S0.free; $("o-free").addEventListener("change", (e) => ov.set({ free: e.target.checked }));
 const shapeBtns = [...document.querySelectorAll("[data-shape]")];
@@ -179,7 +180,7 @@ const tog = (id, key) => {
 tog("b-circles", "circles"); tog("b-tri", "tri"); tog("b-spiral", "spiral");
 $("b-reset").addEventListener("click", () => {
   ["b-circles", "b-tri", "b-spiral"].forEach((i) => $(i).setAttribute("aria-pressed", "false"));
-  $("o-more").checked = false; $("o-ext").checked = false; $("o-free").checked = false; $("o-op").value = PhiOverlay.DEFAULTS.op;
+  $("o-more").checked = false; $("o-ext").checked = false; $("o-free").checked = false; opShow(PhiOverlay.DEFAULTS.op);
   Object.assign(P, PAGE_DEF); syncZoom(); syncAt();
   ov.set(PhiOverlay.DEFAULTS); ov.show(); syncShape();
 });

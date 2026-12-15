@@ -42,7 +42,7 @@ The page loads three classic scripts, in this order. The extension and the deskt
 
 The page has no data files yet. The exact powers of Φ are not stored: `js/phi-core.js` works them out exactly, in BigInt, for any n, and the validator checks them against its own BigInt recomputation. The feature list and the page text will move to `data/*.json` later, and each format will be documented here when its file is added.
 
-The one stored format today is the demo's own state, kept in the browser's `localStorage` only under the key `phiChecker.state`, as JSON: the overlay's keys `x`, `y`, `w`, `h` (the frame's position and size as fractions of the stage; `h` is 0 while the frame is golden; the frame always keeps 24 px inside the stage), `unit` (the power of Φ the 1 mark sits at, −6 to 6), `shape` (`frame`, `h` or `v`), `op` (fill opacity, 0 to 60), `ext`, `more`, `free`, `circles`, `tri`, `spiral` (switches), `zoom` (2, 3, 5, 8, 10 or 13) and `at` (`on` or `off`, where the loupe sits). It never leaves the browser.
+The one stored format today is the demo's own state, kept in the browser's `localStorage` only under the key `phiChecker.state`, as JSON: the overlay's keys `x`, `y`, `w`, `h` (the frame's position and size as fractions of the stage; `h` is 0 while the frame is golden; the frame always keeps 24 px inside the stage), `unit` (the power of Φ the 1 mark sits at, −6 to 6), `shape` (`frame`, `h` or `v`), `op` (opacity of the fill and the labels, 0 to 100; the lines are never faded), `ext`, `more`, `free`, `circles`, `tri`, `spiral` (switches), `zoom` (2, 3, 5, 8, 10 or 13) and `at` (`on` or `off`, where the loupe sits). It never leaves the browser.
 
 ## Uploading a zip
 
