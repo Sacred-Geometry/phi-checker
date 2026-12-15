@@ -5,7 +5,7 @@ Canonical notes for any coding agent. Claude Code reads them through CLAUDE.md. 
 ## Project
 
 **Phi Checker · Golden Calipers**: an overlay that measures anything on screen in powers of the golden ratio, for design, architecture and any precision work. By Giacomo Aureo.
-Planned live address: https://sacred-geometry.github.io/phi-checker/ (GitHub Pages, `main`, root), plus a browser extension and an offline web app.
+Planned live address: https://sacred-geometry.github.io/phi-checker/ (GitHub Pages, `main`, root, from this repo), plus a browser extension, an offline web app and a desktop overlay app, all built from this repo.
 
 Part of the Sacred Geometry pages with [Golden Section](https://github.com/Sacred-Geometry/golden-section), [Golden Angle](https://github.com/Sacred-Geometry/golden-angle), [Nine Square](https://github.com/Sacred-Geometry/nine-square), [Forms](https://github.com/Sacred-Geometry/forms) and the [Yin Yang Generator](https://github.com/Sacred-Geometry/YinYangGenerator). It grows out of the golden-ratio calipers on those pages (`js/calipers.js` in golden-angle, the Yin Yang Generator's measure tool), in a new shape: a frame, not hand calipers.
 
@@ -18,7 +18,7 @@ Part of the Sacred Geometry pages with [Golden Section](https://github.com/Sacre
 - **Click to measure:** snap to what is clicked where the page allows, else a free click; click again for the next point, and so on; **Measure** then gives each distance, each ratio, the nearest power of Φ and the gap.
 - **Golden overlays:** concentric golden circles adding rings by Φ outward and φ inward, golden triangles and gnomons, golden spirals, the pentagram.
 - **Magnifier:** on the cursor or just off it, with an easy list to step the magnification up and down (2×, 3×, 5×, 8×, 10×, 13×).
-- **Where it runs:** the demo page (online, and offline as an installable web app) and a browser extension for any web page, with Download and Install buttons on the page.
+- **Where it runs:** the demo page (online, and offline as an installable web app), a browser extension for any web page (Chromium browsers and Firefox, from one Manifest V3 folder), and a desktop overlay app for any app or the desktop (a transparent, always-on-top, click-through window on Windows, macOS and Linux). Download and Install buttons on the page; until the stores list the extension, the download is a zip with load-unpacked steps.
 - A dedicated explanation and demo page in the golden-section page shell, reusing the Φ and φ introduction from the other pages.
 
 ## Constraints
@@ -26,8 +26,8 @@ Part of the Sacred Geometry pages with [Golden Section](https://github.com/Sacre
 - **Free, with no signup, no ads, no tracking and no third-party calls**: no analytics, no CDN fonts or scripts, no remote code in the extension. Nothing the tool sees leaves the browser. The validator should fail on any outside request.
 - **Exact phi math.** Powers come from Φⁿ = (Lₙ + Fₙ√5)/2 (Lucas and Fibonacci numbers), φ = 1/Φ = Φ − 1; keep exact text in the data and compute decimals from it. Say "recomputed" or "checked to 1e-12" for floating point, never "proved".
 - **Browser zoom and screens vary.** Ratios between marks are exact, but a CSS pixel is not a fixed physical length: browser zoom, the device pixel ratio and the display change it. Say so on the page and in the tool, show the zoom the tool sees, and link the Yin Yang Generator's screen check for verifying tolerance.
-- An extension can't draw on browser settings or store pages, some built-in PDF viewers, or outside the browser; say so when the tool can't start.
-- The extension asks for the fewest permissions that work (`activeTab`, `scripting`), has a strict content security policy, and runs the same core files as the page.
+- An extension can't draw on browser settings or store pages, some built-in PDF viewers, or outside the browser; say so when the tool can't start, and point to the desktop app for the rest.
+- The extension asks for the fewest permissions that work (`activeTab`, `scripting`), has a strict content security policy, and runs the same core files as the page. So does the desktop app, which makes no network requests (no auto-updater unless the owner asks) and reads the screen only when the magnifier is on.
 
 ## Look for enhancements
 
