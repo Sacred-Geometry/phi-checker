@@ -19,7 +19,7 @@ The validator also runs on every push and pull request. It fails on:
 - a duplicate id, a dead in-page anchor, or an id the script uses that the page does not have;
 - a color variable that dark mode sets but the default does not (or the reverse), or one used but never defined;
 - British spelling, or the words "proved" or "proof of" (say "recomputed" or "checked to 1e-12");
-- a power of Φ in `js/demo.js` that differs from its exact form (Lₙ + Fₙ√5) / 2 or from Φⁿ by more than 1e-12.
+- a power of Φ, an exact text, a label or a mark from `js/phi-core.js` that differs from the exact form (Lₙ + Fₙ√5) / 2, worked out again in BigInt, or from Φⁿ, by more than 1e-12; and any other script that computes powers of Φ itself instead of calling `PhiCore`.
 
 ## House style
 
@@ -30,11 +30,19 @@ The validator also runs on every push and pull request. It fails on:
 - Fast and readable on a 375 px phone and in dark mode; every control works from the keyboard.
 - The repo is public: no personal information in files, commit messages, branch names or pull requests.
 
+## Scripts
+
+The page loads three classic scripts, in this order. The extension and the desktop app will load the first two as they are.
+
+- `js/phi-core.js` sets `PhiCore`: pure functions, no DOM and no state. `lucasFib(n)` gives the exact Lucas and Fibonacci numbers `{ L, F }` as BigInt for any integer n; `value(n)` is Φⁿ as a number (negative powers as 1/Φ^|n|, which keeps full precision); `exactText(n)` is the text `(Lₙ + Fₙ√5) / 2` with a typographic minus; `label(n)` gives … `φ²`, `φ`, `1`, `Φ`, `Φ²` …; `spoken(n)` the same for screen readers; `power(n)` all of these at once; `nearest(r)` the nearest power of Φ to a ratio r > 0 on the multiplicative scale, with `gap` = r/Φⁿ − 1 and `gapPercent` (null for a ratio that is not a finite positive number); `marks(u, len, lo, hi, minPx)` the marks `{ n, d, label }` at d = u·Φⁿ that fit on an edge of length len. It also gives `PHI` (Φ) and `phi` (φ). Under Node it is also `module.exports`.
+- `js/overlay.js` sets `PhiOverlay`. `PhiOverlay.create({ container, state, size, fixed, onRender, onCommit, onHide, onShow })` draws the frame in a closed shadow root over `container` and returns `get`, `set`, `render`, `show`, `hide`, `visible`, `focus`, `frame`, `unitPx`, `passBody` (let clicks on the frame's body fall through, for measuring), `snapshot` (a styled copy of the drawing, for a loupe) and `destroy`. The keys it keeps are in `PhiOverlay.DEFAULTS`; the 1 mark sits between `PhiOverlay.UNIT_MIN` and `UNIT_MAX`.
+- `js/demo.js` is the page: the temple front, the dock, measuring, the loupe, the Φ box, the ladder and the feature list.
+
 ## Data formats
 
-The page has no data files yet. Content and exact values will live in `data/*.json`, and each format will be documented here when its file is added (the exact powers of Φ in S4, the feature list and the page text as they move out of the script).
+The page has no data files yet. The exact powers of Φ are not stored: `js/phi-core.js` works them out exactly, in BigInt, for any n, and the validator checks them against its own BigInt recomputation. The feature list and the page text will move to `data/*.json` later, and each format will be documented here when its file is added.
 
-The one stored format today is the demo's own state, kept in the browser's `localStorage` only under the key `phiChecker.state`, as JSON: `x`, `y`, `w`, `h` (the frame's position and size as fractions of the stage; `h` is 0 while the frame is golden), `unit` (the power of Φ the 1 mark sits at, −6 to 6), `shape` (`frame`, `h` or `v`), `op` (fill opacity, 0 to 60), `ext`, `more`, `free`, `circles`, `tri`, `spiral` (switches), `zoom` (2, 3, 5, 8, 10 or 13) and `at` (`on` or `off`, where the loupe sits). It never leaves the browser.
+The one stored format today is the demo's own state, kept in the browser's `localStorage` only under the key `phiChecker.state`, as JSON: the overlay's keys `x`, `y`, `w`, `h` (the frame's position and size as fractions of the stage; `h` is 0 while the frame is golden; the frame always keeps 24 px inside the stage), `unit` (the power of Φ the 1 mark sits at, −6 to 6), `shape` (`frame`, `h` or `v`), `op` (fill opacity, 0 to 60), `ext`, `more`, `free`, `circles`, `tri`, `spiral` (switches), `zoom` (2, 3, 5, 8, 10 or 13) and `at` (`on` or `off`, where the loupe sits). It never leaves the browser.
 
 ## Uploading a zip
 

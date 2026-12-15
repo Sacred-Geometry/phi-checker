@@ -1,0 +1,100 @@
+// Phi Checker core: exact powers of the golden ratio. Pure: no DOM, no network, no state.
+// Shared by the demo page, the overlay, the extension, the desktop app and tools/validate.mjs.
+//
+//   Φⁿ = (Lₙ + Fₙ√5) / 2, with Lₙ and Fₙ the Lucas and Fibonacci numbers (BigInt, exact for any integer n).
+//   F₋ₖ = (−1)^(k+1) Fₖ and L₋ₖ = (−1)^k Lₖ, so the same form holds for negative powers.
+//
+// The exact text is the reference; decimals are recomputed from it in floating point (checked to 1e-12 by the
+// validator). Loaded as a classic script it sets globalThis.PhiCore; under Node it is also module.exports.
+(function (root) {
+  "use strict";
+
+  const SQRT5 = Math.sqrt(5);
+  const PHI = (1 + SQRT5) / 2;    // Φ = 1.618…
+  const phi = PHI - 1;            // φ = 1/Φ = Φ − 1 = 0.618…
+  const LN_PHI = Math.log(PHI);
+  const MINUS = "−";         // typographic minus for display text
+
+  // Fibonacci pair (F(k), F(k+1)) by fast doubling, k ≥ 0, in BigInt.
+  function fibPair(k) {
+    if (k === 0n) return [0n, 1n];
+    const [a, b] = fibPair(k >> 1n);
+    const c = a * (2n * b - a), d = a * a + b * b;
+    return k & 1n ? [d, c + d] : [c, d];
+  }
+
+  const exactCache = new Map();
+  // Exact Lucas and Fibonacci numbers for any integer n, as BigInt: { L, F }.
+  function lucasFib(n) {
+    if (!Number.isSafeInteger(n)) throw new RangeError("PhiCore: n must be a safe integer, got " + n);
+    let hit = exactCache.get(n);
+    if (hit) return hit;
+    const k = Math.abs(n), [f, f1] = fibPair(BigInt(k));
+    let F = f, L = 2n * f1 - f;                     // Lₖ = 2Fₖ₊₁ − Fₖ
+    if (n < 0) { if (k % 2 === 0) F = -F; else L = -L; }
+    hit = Object.freeze({ L, F });
+    if (exactCache.size < 4096) exactCache.set(n, hit);
+    return hit;
+  }
+
+  // Φⁿ as a number. Negative powers are taken as 1/Φ^|n|: the form (L + F√5)/2 cancels badly there.
+  function value(n) {
+    if (n < 0) return 1 / value(-n);
+    const { L, F } = lucasFib(n);
+    return (Number(L) + Number(F) * SQRT5) / 2;
+  }
+
+  const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+  const sup = (k) => String(k).split("").map((c) => SUP[+c]).join("");
+  // Label of Φⁿ on the scale: … φ², φ, 1, Φ, Φ², …
+  function label(n) {
+    if (n === 0) return "1";
+    if (n === 1) return "Φ";
+    if (n === -1) return "φ";
+    return n > 0 ? "Φ" + sup(n) : "φ" + sup(-n);
+  }
+  // Spoken form for screen readers.
+  function spoken(n) {
+    if (n === 0) return "one";
+    const base = n > 0 ? "capital phi" : "small phi", k = Math.abs(n);
+    return k === 1 ? base : base + " to the power " + k;
+  }
+
+  const num = (b) => (b < 0n ? MINUS + (-b) : String(b));
+  // Exact text "(Lₙ + Fₙ√5) / 2"; "1" for n = 0.
+  function exactText(n) {
+    if (n === 0) return "1";
+    const { L, F } = lucasFib(n), a = F < 0n ? -F : F;
+    return "(" + num(L) + (F < 0n ? " " + MINUS + " " : " + ") + (a === 1n ? "" : String(a)) + "√5) / 2";
+  }
+
+  // Everything about one power.
+  function power(n) {
+    const { L, F } = lucasFib(n);
+    return { n, L, F, label: label(n), spoken: spoken(n), text: exactText(n), value: value(n) };
+  }
+
+  // Nearest power of Φ to a ratio r > 0, on the multiplicative scale (nearest in log), and the gap r/Φⁿ − 1.
+  // Returns null for a ratio that is not a finite positive number.
+  function nearest(r) {
+    if (!(r > 0) || !Number.isFinite(r)) return null;
+    const n = Math.round(Math.log(r) / LN_PHI), v = value(n), gap = r / v - 1;
+    return { n, label: label(n), text: exactText(n), value: v, gap, gapPercent: gap * 100 };
+  }
+
+  // The marks of a scale: unit u (the length called 1, in px), powers lo…hi, along an edge of length len.
+  // A mark is kept when its distance d = u·Φⁿ lies within the edge (slack 0.5 px) and at least minPx from its start.
+  function marks(u, len, lo, hi, minPx) {
+    const out = [], min = minPx === undefined ? 6 : minPx;
+    for (let n = lo; n <= hi; n++) {
+      const d = u * value(n);
+      if (d > len + 0.5 || d < min) continue;
+      out.push({ n, d, label: label(n) });
+    }
+    return out;
+  }
+
+  const api = Object.freeze({ PHI, phi, SQRT5, lucasFib, value, label, spoken, exactText, power, nearest, marks });
+  root.PhiCore = api;
+  if (typeof module === "object" && module && module.exports) module.exports = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);

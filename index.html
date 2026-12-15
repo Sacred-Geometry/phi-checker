@@ -92,7 +92,7 @@
     </div>
     <div class="stage" id="stage">
       <svg id="scene" role="img" aria-labelledby="scene-t"><title id="scene-t">A temple front under a golden rectangle frame marked φ, 1 and Φ on each edge</title><g id="world"></g></svg>
-      <div class="loupe" id="loupe" aria-hidden="true"><svg id="lsvg"><use href="#world"/><g id="lx"></g></svg><span class="zx" id="lz"></span></div>
+      <div class="loupe" id="loupe" aria-hidden="true"><svg id="lsvg"><use href="#world"/><g id="lov"></g><g id="lx"></g></svg><span class="zx" id="lz"></span></div>
     </div>
     <div class="measure" id="measure" hidden>
       <div class="bar"><b>Measure</b><span class="muted" id="m-count">Click points on the drawing. Each click snaps to a corner nearby.</span>
@@ -128,7 +128,7 @@
 <section aria-labelledby="pw-t">
   <div class="head">
     <h2 id="pw-t">One scale, stepping by Φ</h2>
-    <p>Every mark on the frame is a power of Φ times the length you call 1. Each step is the sum of the two below it, Φⁿ⁺¹ = Φⁿ + Φⁿ⁻¹, so Lucas and Fibonacci numbers write each power exactly: Φⁿ = (Lₙ + Fₙ√5) / 2. The decimals below are computed from that form.</p>
+    <p>Every mark on the frame is a power of Φ times the length you call 1. Each step is the sum of the two below it, Φⁿ⁺¹ = Φⁿ + Φⁿ⁻¹, so Lucas and Fibonacci numbers write each power exactly: Φⁿ = (Lₙ + Fₙ√5) / 2. The decimals below are computed from that form. The bars are drawn on a log scale, so each rung is one equal step: a factor of Φ.</p>
   </div>
   <div class="ladder" id="ladder"></div>
 </section>
@@ -178,6 +178,8 @@
   <p class="muted small">Notation: Φ = 1.618…, φ = 0.618…. The temple front is drawn for this page.</p>
 </footer>
 
+<script src="js/phi-core.js"></script>
+<script src="js/overlay.js"></script>
 <script src="js/demo.js"></script>
 </body>
 </html>
