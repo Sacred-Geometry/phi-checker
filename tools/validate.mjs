@@ -6,8 +6,8 @@
 //   2. The page: every id used by the script exists, ids are unique, in-page anchors land, local files exist.
 //   3. Both color schemes define every custom property the stylesheet uses.
 //   4. House style: American spelling, and no "proved"/"proof" claims.
-//   5. Phi math: the page's exact-power code is evaluated and checked against BigInt Lucas and Fibonacci numbers,
-//      to 1e-12 (recomputed, not proved).
+//   5. Phi math: js/phi-core.js runs without a page and every power, exact text, label and mark it gives is checked
+//      against BigInt Lucas and Fibonacci numbers, to 1e-12 (recomputed, not proved). No other script may copy the math.
 //
 //   node tools/validate.mjs            check and print a summary
 //   node tools/validate.mjs --quiet    check only
@@ -123,33 +123,71 @@ for (const [f, src] of Object.entries(text)) {
 }
 
 // ---------- 5. phi math ----------
+// js/phi-core.js is the one source of the phi math. It runs here in a bare context (no DOM) and every value it gives is
+// recomputed against BigInt Lucas and Fibonacci numbers worked out independently below: checked to 1e-12, not proved.
 {
-  let checked = 0;
-  const js = text['js/demo.js'] || '';
-  const grab = (name) => { const m = js.match(new RegExp('^(?:function ' + name + '\\b[\\s\\S]*?\\n|const ' + name + ' = [^\\n]*\\n)', 'm')); return m ? m[0] : null; };
-  const parts = ['fibLuc', 'powVal', 'exactText', 'pname', 'sup'].map(grab);
-  if (parts.includes(null)) bad('js/demo.js: could not find fibLuc, powVal, exactText, pname and sup to check.');
+  const core = text['js/phi-core.js'] || '';
+  const ov = text['js/overlay.js'] || '';
+  let checked = 0, labels = 0;
+  const ctx = vm.createContext({});
+  try { vm.runInContext(core, ctx, { filename: 'js/phi-core.js' }); } catch (e) { bad(`js/phi-core.js does not run without a page: ${e.message}`); }
+  const P = ctx.PhiCore;
+  if (!P) bad('js/phi-core.js must set globalThis.PhiCore.');
   else {
-    const ctx = vm.createContext({});
-    vm.runInContext(parts.join('\n') + '\nthis.powVal = powVal; this.exactText = exactText; this.pname = pname;', ctx);
-    // exact Lucas and Fibonacci numbers with BigInt
     const exact = (n) => { const k = Math.abs(n); let f0 = 0n, f1 = 1n, l0 = 2n, l1 = 1n; for (let i = 0; i < k; i++) { [f0, f1] = [f1, f0 + f1]; [l0, l1] = [l1, l0 + l1]; } if (n < 0) { if (k % 2 === 0) f0 = -f0; else l0 = -l0; } return { F: f0, L: l0 }; };
-    const PHI = (1 + Math.sqrt(5)) / 2;
-    for (let n = -12; n <= 12; n++) {
-      const { F, L } = exact(n), v = ctx.powVal(n), want = (Number(L) + Number(F) * Math.sqrt(5)) / 2;
-      if (Math.abs(v - want) > 1e-12 * Math.max(1, Math.abs(want))) bad(`js/demo.js: powVal(${n}) = ${v}, exact form gives ${want}.`);
-      if (Math.abs(v - PHI ** n) > 1e-12 * Math.max(1, PHI ** n)) bad(`js/demo.js: powVal(${n}) differs from Φ^${n} by more than 1e-12.`);
-      if (n >= -11 && Math.abs(ctx.powVal(n + 1) - ctx.powVal(n) - ctx.powVal(n - 1)) > 1e-11 * Math.max(1, ctx.powVal(n + 1))) bad(`js/demo.js: Φ^${n + 1} ≠ Φ^${n} + Φ^${n - 1}.`);
+    const PHI = (1 + Math.sqrt(5)) / 2, close = (a, b, tol = 1e-12) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+    // exact text back to integers: "(L ± F√5) / 2", with a typographic minus
+    const parse = (t) => { if (t === '1') return { L: 2n, F: 0n }; const m = t.match(/^\((−?\d+) ([+−]) (\d*)√5\) \/ 2$/); if (!m) return null; const L = BigInt(m[1].replace('−', '-')), F = BigInt(m[3] || '1'); return { L, F: m[2] === '−' ? -F : F }; };
+    for (let n = -40; n <= 40; n++) {
+      const want = exact(n), got = P.lucasFib(n), v = P.value(n), ref = PHI ** n;
+      if (got.L !== want.L || got.F !== want.F) bad(`js/phi-core.js: L and F for n = ${n} are (${got.L}, ${got.F}), want (${want.L}, ${want.F}).`);
+      if (want.L * want.L - 5n * want.F * want.F !== (n % 2 ? -4n : 4n)) bad(`L² − 5F² ≠ 4(−1)ⁿ at n = ${n}.`);
+      const back = parse(P.exactText(n));
+      if (!back || back.L !== want.L || back.F !== want.F) bad(`js/phi-core.js: exactText(${n}) = "${P.exactText(n)}" does not read back as (${want.L} + ${want.F}√5) / 2.`);
+      if (n >= 0 && !close(v, (Number(want.L) + Number(want.F) * Math.sqrt(5)) / 2)) bad(`js/phi-core.js: value(${n}) = ${v} differs from its exact form.`);
+      if (!close(v, ref)) bad(`js/phi-core.js: value(${n}) = ${v} differs from Φ^${n} = ${ref} by more than 1e-12.`);
+      if (!close(v * P.value(-n), 1)) bad(`js/phi-core.js: Φ^${n} · Φ^${-n} ≠ 1.`);
+      if (n > -40 && n < 40 && !close(P.value(n + 1), P.value(n) + P.value(n - 1), 1e-11)) bad(`js/phi-core.js: Φ^${n + 1} ≠ Φ^${n} + Φ^${n - 1}.`);
+      const nr = P.nearest(ref);
+      if (!nr || nr.n !== n || Math.abs(nr.gap) > 1e-12) bad(`js/phi-core.js: nearest(Φ^${n}) should be Φ^${n} with no gap.`);
+      if (P.nearest(PHI ** (n + 0.49)).n !== n || P.nearest(PHI ** (n - 0.49)).n !== n) bad(`js/phi-core.js: nearest picks the wrong power near Φ^${n}.`);
       checked++;
     }
-    if (Math.abs(ctx.powVal(-1) - (PHI - 1)) > 1e-12 || Math.abs(ctx.powVal(-1) * ctx.powVal(1) - 1) > 1e-12) bad('js/demo.js: φ must equal Φ − 1 and 1/Φ.');
-    if (ctx.pname(-2) !== 'φ²' || ctx.pname(3) !== 'Φ³' || ctx.pname(0) !== '1') bad('js/demo.js: pname gives the wrong labels.');
-    if (!quiet) console.log(`phi math: ${checked} powers of Φ recomputed and checked to 1e-12`);
+    if (!close(P.phi, PHI - 1) || !close(P.phi * P.PHI, 1) || !close(P.PHI, PHI)) bad('js/phi-core.js: φ must equal Φ − 1 and 1/Φ.');
+    for (const r of [0, -1, NaN, Infinity]) if (P.nearest(r) !== null) bad(`js/phi-core.js: nearest(${r}) should be null.`);
+    if (!close(P.nearest(2).gap, 2 / PHI - 1)) bad('js/phi-core.js: nearest(2) should be Φ with a gap of 2/Φ − 1.');
+    // every label the instrument shows: the overlay's marks (1 at Φ^UNIT_MIN … Φ^UNIT_MAX) and the page's ladder (φ⁴ … Φ⁴)
+    const um = ov.match(/UNIT_MIN = (-?\d+), UNIT_MAX = (-?\d+)/);
+    if (!um) bad('js/overlay.js: UNIT_MIN and UNIT_MAX not found.');
+    const lo = Math.min(um ? +um[1] : -6, -4), hi = Math.max(um ? +um[2] : 6, 4), seen = new Map();
+    const want = (n) => n === 0 ? '1' : n === 1 ? 'Φ' : n === -1 ? 'φ' : (n > 0 ? 'Φ' : 'φ') + String(Math.abs(n)).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);
+    for (let n = lo; n <= hi; n++) {
+      const lab = P.label(n), p = P.power(n);
+      if (lab !== want(n) || p.label !== lab) bad(`js/phi-core.js: label(${n}) is "${lab}", want "${want(n)}".`);
+      if (seen.has(lab)) bad(`js/phi-core.js: label "${lab}" is used for both n = ${seen.get(lab)} and n = ${n}.`);
+      seen.set(lab, n);
+      if (!close(p.value, PHI ** n) || p.text !== P.exactText(n)) bad(`js/phi-core.js: power(${n}) disagrees with value or exactText.`);
+      labels++;
+    }
+    // the marks on an edge: mark n sits at u·Φⁿ, so each mark over the 1 mark is its label's value
+    for (const u of [37.5, 100, 233.3]) for (let unit = um ? +um[1] : -6; unit <= (um ? +um[2] : 6); unit++) {
+      const uu = u * P.value(unit), ms = P.marks(uu, 1e9, lo, hi, 0);
+      if (ms.length !== hi - lo + 1) { bad(`js/phi-core.js: marks() dropped a mark on a long edge.`); break; }
+      for (const m of ms) if (!close(m.d / uu, PHI ** m.n) || m.label !== P.label(m.n)) bad(`js/phi-core.js: mark ${m.label} sits at ${m.d / uu} units, want Φ^${m.n}.`);
+    }
+    const short = P.marks(100, 200, lo, hi, 6);
+    if (short.some((m) => m.d > 200.5 || m.d < 6)) bad('js/phi-core.js: marks() keeps a mark off the edge.');
+    if (!quiet) console.log(`phi math: ${checked} powers of Φ recomputed from exact Lucas and Fibonacci numbers, ${labels} labels and their marks checked to 1e-12`);
+  }
+  // one source: no other script may carry its own copy of the power formula
+  for (const [f, src] of Object.entries(text)) {
+    if (!/^js\/.*\.js$/.test(f) || f === 'js/phi-core.js') continue;
+    if (/\bfibLuc\b|Math\.sqrt\(5\)|PHI\s*\*\*/.test(src)) bad(`${f}: computes powers of Φ itself; use PhiCore from js/phi-core.js.`);
   }
 }
 
 // ---------- required files ----------
-for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md']) {
+for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md', 'js/phi-core.js', 'js/overlay.js']) {
   try { await stat(join(root, f)); } catch { bad(`${f} is missing.`); }
 }
 
