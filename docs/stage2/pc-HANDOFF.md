@@ -1,24 +1,23 @@
 # Handoff · Phi Checker (Stage 2)
 
-Updated Dec 15, 2026, at the end of S4 (PR #5, draft into `stage2`, waiting for the owner's merge).
+Updated Dec 15, 2026, at the end of S5 (PR #6, draft into `stage2`, waiting for the owner's merge).
 
 ## State
-The demo page (`index.html`, `css/phi-checker.css`) now loads three scripts: `js/phi-core.js` (pure phi math, BigInt-exact Φⁿ for any n, `nearest`, `marks`), `js/overlay.js` (the frame in a closed shadow root, `PhiOverlay.create`) and `js/demo.js` (temple front, dock, measuring, loupe, Φ box, ladder). Both core files are ready for the extension and the desktop app. The APIs are in `CONTRIBUTING.md`.
-The frame keeps 1 : Φ on a corner pull, Shift frees it (D4); arrows nudge, Esc hides it with a "Show the frame" button. The readout shows screen px per CSS px (I1).
-`node tools/validate.mjs` runs phi-core without a page and checks 81 powers, every label and every mark to 1e-12 against its own BigInt recomputation; it fails if another script copies the power formula.
-Checked headless at 1280 px light and 375 px dark: no console errors, no outside requests; drag, corner pulls, keys, Esc, measuring, loupe, strips, golden overlays, and a hostile page stylesheet.
+The demo page loads `js/phi-core.js` (exact phi math), `js/overlay.js` (the frame, `PhiOverlay.create`) and `js/demo.js` (temple, dock, measuring, loupe, Φ box, ladder). APIs are in `CONTRIBUTING.md`.
+The 1 mark slides along the top edge (left edge of a vertical strip) and snaps to each mark; labels re-index. It is held to powers whose mark lies on that edge. "Show more steps" adds the caption "Powers of φ · 1 at …". The 1 is a focusable slider: [ and ] step it, arrows on the mark itself, Home/End to the ends.
+`node tools/validate.mjs` passes. Checked headless at 1280 px and 375 px (mouse and emulated touch): no console errors.
 
-## This session (S4)
-- Split `js/demo.js` into phi-core, overlay and page; overlay styles moved out of the page CSS.
-- I8 cleanups done; the ladder bars are on a log scale, and the page says so.
-- I5: `stage2` exists and PR #5 targets it. The session pushes only to `claude/festive-maxwell-dtwppt`, not `pc-s4-…`.
-- S21 "Measure the golden angle" added to the ledger and the plan (owner's S2 note).
+## This session (S5)
+- Sliding 1 with snapping, slider keys, drag ghost ring, "Powers of φ" caption.
+- I10 done: `#read` is not live; a hidden `#read-sr` status speaks one debounced summary after a drag, key or switch settles.
+- I12 partly: 44 px hit areas on `pointer: coarse`, drag tried with emulated touch. Not tried on a real phone, so it stays open.
+- The session pushes only to `claude/vigilant-shannon-yg6usz`, not `pc-s5-…`.
 
 ## Known problems
-- Spiral and triangle still draw on a freed, non-golden frame (S9).
-- The vertical strip runs past the stage bottom (S7).
-- `#read` is `aria-live` and speaks on every drag frame.
-- Not tried on a real phone or with touch.
+- Labels crowd at the short end of an expanded scale.
+- At unit 0 the left-edge 1 sits under the corner handle.
+- Spiral and triangle still draw on a freed, non-golden frame (S9); the vertical strip runs past the stage bottom (S7).
+- No real-phone test yet.
 
 ## Next
-S5 Powers-of-φ scale with a sliding 1 (Sonnet · medium), in `js/overlay.js` with `PhiCore.marks`.
+S6 Opacity slider and Extend phi marks (Sonnet · medium).
