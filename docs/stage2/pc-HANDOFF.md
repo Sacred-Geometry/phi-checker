@@ -12,7 +12,7 @@ Checked headless at 1280 px light and 375 px dark: no console errors, no outside
 - Split `js/demo.js` into phi-core, overlay and page; overlay styles moved out of the page CSS.
 - I8 cleanups done; the ladder bars are on a log scale, and the page says so.
 - I5: `stage2` exists and PR #5 targets it. The session pushes only to `claude/festive-maxwell-dtwppt`, not `pc-s4-…`.
-- S21 "Measure the golden angle" added to the plan as proposed (owner's S2 note).
+- S21 "Measure the golden angle" added to the ledger and the plan (owner's S2 note).
 
 ## Known problems
 - Spiral and triangle still draw on a freed, non-golden frame (S9).
