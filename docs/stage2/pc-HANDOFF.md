@@ -1,23 +1,23 @@
 # Handoff · Phi Checker (Stage 2)
 
-Updated Dec 15, 2026, at the end of S5 (PR #6, draft into `stage2`, waiting for the owner's merge).
+Updated Dec 15, 2026, at the end of S6 (PR #7, draft into `stage2`, waiting for the owner's merge).
 
 ## State
 The demo page loads `js/phi-core.js` (exact phi math), `js/overlay.js` (the frame, `PhiOverlay.create`) and `js/demo.js` (temple, dock, measuring, loupe, Φ box, ladder). APIs are in `CONTRIBUTING.md`.
-The 1 mark slides along the top edge (left edge of a vertical strip) and snaps to each mark; labels re-index. It is held to powers whose mark lies on that edge. "Show more steps" adds the caption "Powers of φ · 1 at …". The 1 is a focusable slider: [ and ] step it, arrows on the mark itself, Home/End to the ends.
-`node tools/validate.mjs` passes. Checked headless at 1280 px and 375 px (mouse and emulated touch): no console errors.
+The 1 mark slides along the measured edge and snaps to each mark. The opacity slider (0 to 100) softens the fill and the labels; ticks, edges and guide lines stay crisp. "Extend phi marks" runs each mark of the measured edges (top, left) on as a dashed guide, square to the edge, across the whole drawing. Both are saved in `localStorage` (`phiChecker.state`) only.
+`node tools/validate.mjs` passes. Checked headless at 1280 px: no console errors, state survives a reload.
 
-## This session (S5)
-- Sliding 1 with snapping, slider keys, drag ghost ring, "Powers of φ" caption.
-- I10 done: `#read` is not live; a hidden `#read-sr` status speaks one debounced summary after a drag, key or switch settles.
-- I12 partly: 44 px hit areas on `pointer: coarse`, drag tried with emulated touch. Not tried on a real phone, so it stays open.
-- The session pushes only to `claude/vigilant-shannon-yg6usz`, not `pc-s5-…`.
+## This session (S6)
+- Opacity covers labels as well as the fill (`op` is now 0 to 100, default 60; an older saved value just reads lighter).
+- Extend runs only from the measured edges and spans the container.
+- I13: labels are thinned where they would overlap (the 1 first, then nearest powers); every tick stays.
+- I14: a 1 handle within 20 px of a corner steps out on a short lead.
+- The session pushes only to `claude/relaxed-carson-hohqtn`, not `pc-s6-…`.
 
 ## Known problems
-- Labels crowd at the short end of an expanded scale.
-- At unit 0 the left-edge 1 sits under the corner handle.
+- Skipped labels have no hover or focus text yet.
 - Spiral and triangle still draw on a freed, non-golden frame (S9); the vertical strip runs past the stage bottom (S7).
-- No real-phone test yet.
+- Not checked at 375 px this session; no real-phone test yet (I12 stays open).
 
 ## Next
-S6 Opacity slider and Extend phi marks (Sonnet · medium).
+S7 Minimize to a strip with symbol menus (Sonnet · high).
