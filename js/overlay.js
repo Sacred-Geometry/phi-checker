@@ -20,6 +20,7 @@
   const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 16, ext: false, more: false, free: false, circles: false, tri: false, spiral: false });
   const UNIT_MIN = -6, UNIT_MAX = 6;     // where the 1 mark may sit, as a power of Φ
   const KEEP = 24;                        // px of the frame that always stay inside the container
+  const MINMARK = 6;                      // px: the nearest a mark may lie to the start of its edge
   const STRIP = 30;                       // thickness of a strip, px
 
   // Colors are the page's palette, named --pc-* so a host page's own custom properties can't collide.
@@ -42,8 +43,13 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
 .ov-h{fill:var(--pc-surface);stroke:var(--pc-gold2);stroke-width:1.25}
 .ov-one{fill:var(--pc-one);stroke:var(--pc-surface);stroke-width:1.5;cursor:ew-resize}
 .ov-one.v{cursor:ns-resize}
+.ov:not(.dragging) .ov-one:focus-visible{stroke:var(--pc-focus);stroke-width:3}
+.ov-one:focus{outline:none}
+.ov-hit{fill:transparent;stroke:none}
+.ov-cap{font:italic 600 12px var(--pc-serif);fill:var(--pc-gold2);paint-order:stroke;stroke:var(--pc-surface);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+.ov-ghost{fill:none;stroke:var(--pc-one);stroke-width:1;stroke-dasharray:2 3;pointer-events:none}
 .ov-body{cursor:move}
-.ov-body,.ov-h,.ov-one{pointer-events:all;touch-action:none}
+.ov-body,.ov-h,.ov-one,.ov-hit{pointer-events:all;touch-action:none}
 .pass .ov-body{pointer-events:none}
 .ov-ring{fill:none;stroke:var(--pc-violet);stroke-width:1}
 .ov-ring.base{stroke-width:1.6}
@@ -88,7 +94,8 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
     if (!container) throw new Error("PhiOverlay.create needs a container element.");
     const S = Object.assign({}, DEFAULTS, pick(o.state));
     const size = o.size || (() => ({ W: container.clientWidth, H: container.clientHeight }));
-    let W = 1, H = 1, drag = null, version = 0, snap = null;
+    let W = 1, H = 1, drag = null, version = 0, snap = null, refocus = null, ghost = null;
+    const coarse = () => !!(root.matchMedia && root.matchMedia("(pointer:coarse)").matches);
 
     const host = document.createElement("div");
     host.setAttribute("data-phi-checker", "");
@@ -116,6 +123,15 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
       const base = S.shape === "frame" ? Math.min(f.w, f.h) : (S.shape === "h" ? f.w : f.h) * phi;
       return base * C.value(S.unit);
     }
+    // The 1 slides along the primary edge (the top of a frame or horizontal strip, the left of a vertical strip) and snaps to its marks,
+    // so it may sit at any power whose mark lies on that edge: at least MINMARK px from the start and no further than the edge's end.
+    function unitRange(f) {
+      const base = (S.shape === "frame" ? Math.min(f.w, f.h) : (S.shape === "h" ? f.w : f.h) * phi), len = S.shape === "v" ? f.h : f.w;
+      let lo = UNIT_MAX, hi = UNIT_MIN;
+      for (let n = UNIT_MIN; n <= UNIT_MAX; n++) { const d = base * C.value(n); if (d >= MINMARK && d <= len + 0.5) { if (n < lo) lo = n; if (n > hi) hi = n; } }
+      return lo > hi ? [0, 0] : [lo, hi];
+    }
+    const fitUnit = () => { const r = unitRange(frame()); S.unit = clamp(Math.round(S.unit), r[0], r[1]); };
     // keep at least KEEP px of the frame inside the container
     function keepIn() {
       const f = frame();
@@ -126,13 +142,20 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
     // marks along a side: from (x0, y0) in direction (dx, dy), edge length len, outward normal (nx, ny)
     function sideMarks(x0, y0, dx, dy, len, nx, ny, u, handle) {
       const lo = S.more ? UNIT_MIN : -2, hi = S.more ? UNIT_MAX : 1;
-      for (const m of C.marks(u, len, lo, hi, 6)) {
+      for (const m of C.marks(u, len, lo, hi, MINMARK)) {
         const px = x0 + dx * m.d, py = y0 + dy * m.d, one = m.n === 0, t = one ? 11 : 7;
         if (S.ext) el("line", { x1: px - nx * 4000, y1: py - ny * 4000, x2: px + nx * 4000, y2: py + ny * 4000, class: "ov-ext" }, g);
         el("line", { x1: px, y1: py, x2: px + nx * t, y2: py + ny * t, class: "ov-tick" + (one ? " one" : "") }, g);
         const tx = el("text", { x: px + nx * (t + 9), y: py + ny * (t + 9) + 4, "text-anchor": nx < 0 ? "end" : nx > 0 ? "start" : "middle", class: "ov-lab" + (one ? " one" : "") }, g);
         tx.textContent = m.label;
-        if (one && handle) el("circle", { cx: px, cy: py, r: 7, class: "ov-one" + (dy ? " v" : ""), "data-h": "one", "data-ax": dy ? "y" : "x" }, g);
+        if (one && handle) {
+          const ax = dy ? "y" : "x";
+          if (coarse()) el("circle", { cx: px, cy: py, r: 22, class: "ov-hit", "data-h": "one", "data-ax": ax }, g);   // a finger-sized target (I12)
+          const hd = el("circle", { cx: px, cy: py, r: 7, class: "ov-one" + (dy ? " v" : ""), "data-h": "one", "data-ax": ax, tabindex: "0", role: "slider",
+            "aria-label": "The 1 mark, " + (dy ? "left" : "top") + " edge", "aria-orientation": dy ? "vertical" : "horizontal",
+            "aria-valuemin": UNIT_MIN, "aria-valuemax": UNIT_MAX, "aria-valuenow": S.unit, "aria-valuetext": "1 at " + C.spoken(S.unit) + ", " + u.toFixed(1) + " px. [ and ] or the arrow keys step it." }, g);
+          if (refocus === ax) { refocus = null; hd.focus({ preventScroll: true }); }
+        }
       }
     }
 
@@ -149,6 +172,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
       const s = size(); W = Math.max(1, s.W); H = Math.max(1, s.H);
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
       g.replaceChildren();
+      fitUnit();
       const f = frame(), u = unitPx(f), cx = f.x + f.w / 2, cy = f.y + f.h / 2;
       // golden overlays first, under the frame
       if (S.circles) { const r0 = Math.min(f.w, f.h) / 2; for (let n = -4; n <= 3; n++) { const r = r0 * C.value(n); if (r > 2 && r < W * 1.2) el("circle", { cx, cy, r, class: "ov-ring" + (n === 0 ? " base" : "") }, g); } }
@@ -174,9 +198,14 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
         sideMarks(f.x, f.y + f.h, 0, -1, f.h, -1, 0, u, true);          // left, bottom to top
       } else if (S.shape === "h") { sideMarks(f.x, f.y, 1, 0, f.w, 0, -1, u, true); sideMarks(f.x, f.y + f.h, 1, 0, f.w, 0, 1, u, false); }
       else { sideMarks(f.x, f.y + f.h, 0, -1, f.h, -1, 0, u, true); sideMarks(f.x + f.w, f.y + f.h, 0, -1, f.h, 1, 0, u, false); }
+      // the scale's name, when the steps are expanded
+      if (S.more && f.w > 150 && f.h > 44) { const cap = el("text", { x: f.x + 10, y: f.y + 18, class: "ov-cap" }, g); cap.textContent = "Powers of φ · 1 at " + C.label(S.unit); }
       // corner handles
       const cs = S.shape === "frame" ? [[f.x, f.y, "nw"], [f.x + f.w, f.y, "ne"], [f.x + f.w, f.y + f.h, "se"], [f.x, f.y + f.h, "sw"]] : S.shape === "h" ? [[f.x + f.w, f.y + f.h / 2, "e"]] : [[f.x + f.w / 2, f.y, "n"]];
+      for (const [hx, hy, k] of cs) if (coarse()) el("rect", { x: hx - 22, y: hy - 22, width: 44, height: 44, class: "ov-hit", "data-h": k, style: "cursor:pointer" }, g);
       for (const [hx, hy, k] of cs) el("rect", { x: hx - 6, y: hy - 6, width: 12, height: 12, rx: 2, class: "ov-h", "data-h": k, style: "cursor:" + (k === "e" ? "ew" : k === "n" ? "ns" : k === "nw" || k === "se" ? "nwse" : "nesw") + "-resize" }, g);
+      if (drag && drag.h === "one" && ghost) { const gx = drag.ax === "x" ? ghost[0] : f.x, gy = drag.ax === "x" ? f.y : ghost[1]; el("circle", { cx: gx, cy: gy, r: 11, class: "ov-ghost" }, g); }
+      g.classList.toggle("dragging", !!drag);
       g.setAttribute("aria-label", label());
       version++;
       if (o.onRender) o.onRender({ frame: f, unitPx: u, W, H, state: get(), dpr: root.devicePixelRatio || 1 });
@@ -198,8 +227,9 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
       if (drag.h === "move") { S.x = (f.x + dx) / W; S.y = (f.y + dy) / H; keepIn(); }
       else if (drag.h === "one") {
         const t = drag.ax === "x" ? p[0] - f.x : f.y + f.h - p[1];
+        ghost = p;
         const base = unitPx(f) / C.value(S.unit);
-        S.unit = clamp(Math.round(Math.log(Math.max(4, t) / base) / Math.log(PHI)), UNIT_MIN, UNIT_MAX);
+        const r = unitRange(f); S.unit = clamp(Math.round(Math.log(Math.max(4, t) / base) / Math.log(PHI)), r[0], r[1]);
       } else if (drag.h === "e") { S.w = Math.max(60, f.w + dx) / W; }
       else if (drag.h === "n") { const nh = Math.max(60, f.h - dy); S.y = (f.y + f.h - nh) / H; S.w = nh / W; }
       else {
@@ -213,7 +243,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
       }
       render();
     });
-    const end = (e) => { if (drag && e.pointerId === drag.id) { drag = null; commit(); } };
+    const end = (e) => { if (drag && e.pointerId === drag.id) { const one = drag.h === "one" ? drag.ax : null; drag = null; ghost = null; if (one) refocus = one; render(); commit(); } };
     svg.addEventListener("pointerup", end); svg.addEventListener("pointercancel", end);
     svg.addEventListener("lostpointercapture", end);
 
@@ -221,6 +251,15 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
     g.addEventListener("keydown", (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       const k = e.key, st = e.shiftKey ? 10 : 1; let hit = true;
+      const onOne = e.target && e.target.getAttribute && e.target.getAttribute("data-h") === "one";
+      if (onOne && (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown" || k === "Home" || k === "End")) {
+        // on the 1 mark itself the arrows slide it: toward the far end of the edge raises the power
+        const ax = e.target.getAttribute("data-ax"), rg = unitRange(frame()), up = ax === "x" ? k === "ArrowRight" : k === "ArrowUp";
+        const down = ax === "x" ? k === "ArrowLeft" : k === "ArrowDown";
+        S.unit = k === "Home" ? rg[0] : k === "End" ? rg[1] : clamp(S.unit + (up ? 1 : down ? -1 : 0), rg[0], rg[1]);
+        e.preventDefault(); e.stopPropagation(); refocus = ax; render(); commit(); return;
+      }
+      if (onOne && (k === "[" || k === "]")) refocus = e.target.getAttribute("data-ax");
       if (k === "ArrowLeft") S.x -= st / W; else if (k === "ArrowRight") S.x += st / W;
       else if (k === "ArrowUp") S.y -= st / H; else if (k === "ArrowDown") S.y += st / H;
       else if (k === "+" || k === "=") { S.w *= 1.03; if (S.h) S.h *= 1.03; } else if (k === "-" || k === "_") { S.w /= 1.03; if (S.h) S.h /= 1.03; }
@@ -233,7 +272,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
     // ---------- public ----------
     function get() { return Object.assign({}, S); }
     function commit() { if (o.onCommit) o.onCommit(get()); }
-    function set(part, quiet) { Object.assign(S, pick(part)); S.unit = clamp(Math.round(S.unit), UNIT_MIN, UNIT_MAX); render(); if (!quiet) commit(); }
+    function set(part, quiet) { Object.assign(S, pick(part)); render(); if (!quiet) commit(); }
     function hide() { if (!shown) return; drag = null; shown = false; host.hidden = true; pin(); if (o.onHide) o.onHide(); }
     function show(focus) { const was = !shown; shown = true; host.hidden = false; pin(); render(); if (focus) g.focus({ preventScroll: true }); if (was && o.onShow) o.onShow(); }
     // a copy of the drawing with its colors written in, for a loupe outside the shadow root

@@ -113,10 +113,22 @@ function readout(info) {
     parts.push(`Frame <b>${f.w.toFixed(1)} × ${f.h.toFixed(1)}</b> px`, `ratio <b>${ratio.toFixed(6)}</b>`,
       nr.n === 1 && Math.abs(nr.gap) < 1e-9 ? `= <b>Φ</b>` : `≈ ${nr.label} (${nr.gap >= 0 ? "+" : ""}${nr.gapPercent.toFixed(2)}%)`);
   } else parts.push(`Strip <b>${Math.max(f.w, f.h).toFixed(1)}</b> px long`);
-  parts.push(`1 = <b>${u.toFixed(1)}</b> px`);
+  parts.push(s.unit === 0 ? `1 = <b>${u.toFixed(1)}</b> px` : `1 at <b>${C.label(s.unit)}</b> = <b>${u.toFixed(1)}</b> px`);
   // I1: a CSS pixel is not a fixed length; say what the tool sees
   parts.push(`<span title="Device pixels per CSS pixel. Browser zoom and the screen change it; ratios between marks do not.">${info.dpr.toFixed(2)} screen px per px</span>`);
   r.innerHTML = parts.join(" · ");
+}
+
+// I10: the visible readout updates on every frame but is not a live region; a short spoken summary is set once a drag, key or switch settles
+let srTimer = 0;
+function speak() {
+  clearTimeout(srTimer);
+  srTimer = setTimeout(() => {
+    if (!ov || !ov.visible()) { $("read-sr").textContent = "Frame hidden."; return; }
+    const f = ov.frame(), s = ov.get(), r = f.w / f.h;
+    $("read-sr").textContent = (s.shape === "frame" ? `Frame ${f.w.toFixed(0)} by ${f.h.toFixed(0)} pixels, ratio ${r.toFixed(3)}. ` : `Strip ${Math.max(f.w, f.h).toFixed(0)} pixels long. `) +
+      `The 1 is at ${C.spoken(s.unit)}, ${ov.unitPx().toFixed(1)} pixels.`;
+  }, 400);
 }
 
 ov = PhiOverlay.create({
@@ -124,8 +136,8 @@ ov = PhiOverlay.create({
   state: saved,
   size: () => ({ W, H }),
   onRender: (info) => { readout(info); if (loupeOn && hover) moveLoupe(hover[0], hover[1]); },
-  onCommit: save,
-  onHide: () => { readout(null); const b = $("read").querySelector("button"); if (b) b.focus(); },
+  onCommit: (st) => { save(st); speak(); },
+  onHide: () => { speak(); readout(null); const b = $("read").querySelector("button"); if (b) b.focus(); },
   onShow: () => {},
 });
 
