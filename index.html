@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phi Checker: golden calipers for any screen</title>
+<meta name="description" content="Phi Checker, also called Golden Calipers: a golden-rectangle frame that measures a drawing, photo or page in powers of the golden ratio. Free, no signup, no ads or tracking.">
+<link rel="canonical" href="https://sacred-geometry.github.io/phi-checker/">
+<meta name="author" content="Giacomo Aureo">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sacred Geometry">
+<meta property="og:title" content="Phi Checker: golden calipers for any screen">
+<meta property="og:description" content="A golden frame you lay over a drawing, photo or page, marked in powers of the golden ratio.">
+<meta property="og:url" content="https://sacred-geometry.github.io/phi-checker/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/phi-checker.css">
+</head>
+<body>
+<a class="skip" href="#demo">Skip to the instrument</a>
+<header class="site">
+  <a class="brand" href="#top">Sacred Geometry <span>· Phi Checker</span></a>
+  <nav aria-label="Sections">
+    <a href="#demo">Try it</a>
+    <a href="#phi">Φ and φ</a>
+    <a href="#features">Features</a>
+    <a href="#get">Get it</a>
+    <a href="#precision">Precision</a>
+  </nav>
+</header>
+
+<main id="top">
+<section class="hero">
+  <div>
+    <p class="eyebrow">Sacred Geometry</p>
+    <h1>Phi Checker</h1>
+    <p class="sub">Golden calipers for any screen</p>
+    <p class="lede">A golden frame you lay over a drawing, a photo, a web page or anything on your screen. Its edges are marked in powers of the golden ratio, so a glance tells you where Φ and φ fall and how close a design comes to them.</p>
+    <div class="cta">
+      <a class="btn primary" href="#demo">Try it on the drawing</a>
+      <a class="btn" href="#get">Extension and offline</a>
+    </div>
+    <ul class="facts"><li>Free</li><li>No signup</li><li>No ads or tracking</li></ul>
+  </div>
+
+  <div id="demo" class="inst" aria-label="Phi Checker demo">
+    <div class="dock" id="dock" role="toolbar" aria-label="Phi Checker tools">
+      <button type="button" class="sym" id="b-powers" aria-expanded="false" aria-controls="m-powers" aria-label="Powers of φ">Φ<span class="tip">Powers of φ</span></button>
+      <button type="button" class="sym" id="b-look" aria-expanded="false" aria-controls="m-look" aria-label="Opacity and marks"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" opacity=".55"/></svg><span class="tip">Opacity and marks</span></button>
+      <button type="button" class="sym" id="b-shape" aria-expanded="false" aria-controls="m-shape" aria-label="Frame or strip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="11.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M14.2 6v11.7" stroke="currentColor" stroke-width="1"/></svg><span class="tip">Frame or strip</span></button>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" class="sym" id="b-circles" aria-pressed="false" aria-label="Golden circles"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="3.8"/></g></svg><span class="tip">Golden circles</span></button>
+      <button type="button" class="sym" id="b-tri" aria-pressed="false" aria-label="Golden triangles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5L18.2 21.5H5.8Z M5.8 21.5L15.8 13.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="tip">Golden triangles</span></button>
+      <button type="button" class="sym" id="b-spiral" aria-pressed="false" aria-label="Golden spiral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19A12 12 0 0 1 14 7A7.4 7.4 0 0 1 21.4 14.4A4.6 4.6 0 0 1 16.8 19A2.8 2.8 0 0 1 14 16.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="tip">Golden spiral</span></button>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" class="sym" id="b-measure" aria-pressed="false" aria-label="Click to measure"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M6.7 16.6L17.3 7.4"/><path d="M5 3v4M3 5h4" stroke-linecap="round"/></g></svg><span class="tip">Click to measure</span></button>
+      <button type="button" class="sym" id="b-loupe" aria-pressed="false" aria-expanded="false" aria-controls="m-loupe" aria-label="Magnifier"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6" stroke-linecap="round"/></g></svg><span class="tip">Magnifier</span></button>
+      <span class="grow"></span>
+      <button type="button" class="sym" id="b-reset" aria-label="Reset the frame"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.1-5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 2.8v4.6h4.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="tip">Reset</span></button>
+
+      <div class="menu" id="m-powers" hidden>
+        <h3>Powers of φ</h3>
+        <label><input type="checkbox" id="o-more"> Show more steps</label>
+        <p>Slide the blue <b>1</b> on the top or left edge, or press [ and ], and the labels step along … φ², φ, 1, Φ, Φ², Φ³ …</p>
+        <div class="row"><button type="button" class="chip" id="o-down" aria-label="Move the 1 down the scale">1 ÷ Φ</button><button type="button" class="chip" id="o-up" aria-label="Move the 1 up the scale">1 × Φ</button></div>
+      </div>
+      <div class="menu" id="m-look" hidden>
+        <h3>Opacity and marks</h3>
+        <label for="o-op">Fill</label>
+        <label><input type="range" id="o-op" min="0" max="60" value="16" aria-label="Fill opacity"></label>
+        <label><input type="checkbox" id="o-ext"> Extend phi marks</label>
+        <label><input type="checkbox" id="o-free"> Free corners (Shift does the same)</label>
+      </div>
+      <div class="menu" id="m-shape" hidden>
+        <h3>Frame or strip</h3>
+        <div class="row" role="group" aria-label="Shape">
+          <button type="button" class="chip" data-shape="frame" aria-pressed="true">Golden rectangle</button>
+          <button type="button" class="chip" data-shape="h" aria-pressed="false">Horizontal strip</button>
+          <button type="button" class="chip" data-shape="v" aria-pressed="false">Vertical strip</button>
+        </div>
+        <p>In the browser extension, a strip also gathers this toolbar into its own end, as symbols.</p>
+      </div>
+      <div class="menu" id="m-loupe" hidden>
+        <h3>Magnifier</h3>
+        <label><input type="checkbox" id="o-loupe"> Magnifier on</label>
+        <div class="row" role="group" aria-label="Magnification" id="zooms"></div>
+        <div class="row" role="group" aria-label="Where the loupe sits">
+          <button type="button" class="chip" data-at="on" aria-pressed="false">On the cursor</button>
+          <button type="button" class="chip" data-at="off" aria-pressed="true">Beside it</button>
+        </div>
+        <p>+ and − step the magnification while it is on.</p>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <svg id="scene" role="img" aria-labelledby="scene-t"><title id="scene-t">A temple front under a golden rectangle frame marked φ, 1 and Φ on each edge</title><g id="world"></g></svg>
+      <div class="loupe" id="loupe" aria-hidden="true"><svg id="lsvg"><use href="#world"/><g id="lx"></g></svg><span class="zx" id="lz"></span></div>
+    </div>
+    <div class="measure" id="measure" hidden>
+      <div class="bar"><b>Measure</b><span class="muted" id="m-count">Click points on the drawing. Each click snaps to a corner nearby.</span>
+        <span class="grow"></span><button type="button" class="chip" id="m-run">Measure</button><button type="button" class="chip" id="m-clear">Clear</button></div>
+      <ol id="m-out" aria-live="polite"></ol>
+    </div>
+    <div class="read num" id="read" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="phi" aria-labelledby="phi-t">
+  <div class="phibar"><h2 id="phi-t">Φ and φ: two golden numbers</h2></div>
+  <div class="phigrid">
+    <div>
+      <p style="margin-top:0;color:var(--soft)">Phi (Φ, φ) is the 21st letter of the Greek alphabet. Capital <strong>Φ</strong> is the larger number, about 1.618; small <strong>φ</strong> is its reciprocal, about 0.618. A point cuts a segment in the golden ratio when the longer part <span class="ka">a</span> is Φ times the shorter part <span class="kb">b</span>. The Phi Checker shows it: however long you draw its strip, the golden mark splits the span into <span class="ka">a</span> and <span class="kb">b</span> in the same ratio.</p>
+      <figure class="card">
+        <svg id="strip" viewBox="0 0 400 96" role="img" aria-label="A strip ruler with its golden mark"></svg>
+        <figcaption>
+          <label for="strip-len">Draw out the strip</label>
+          <input type="range" id="strip-len" min="120" max="380" value="320">
+          <span class="num" id="strip-out" aria-live="polite"></span>
+        </figcaption>
+      </figure>
+    </div>
+    <dl class="defs">
+      <div><dt><span class="s">Φ</span> capital phi</dt><dd><span class="num">(1 + √5) / 2 = 1.6180339887…</span><br>The golden ratio: longer part to shorter, <span class="ka">a</span> / <span class="kb">b</span>, and also the whole to the longer part, (<span class="ka">a</span> + <span class="kb">b</span>) / <span class="ka">a</span>. It satisfies Φ² = Φ + 1, or Φ = 1 + 1 / Φ.</dd></div>
+      <div><dt><span class="s">φ</span> small phi</dt><dd><span class="num">(√5 − 1) / 2 = 0.6180339887…</span><br>Shorter part to longer, <span class="kb">b</span> / <span class="ka">a</span>. It equals 1 / Φ and also Φ − 1.</dd></div>
+      <div><dt><span class="s">φ²</span> small phi squared</dt><dd><span class="num">1 − φ = 0.3819660112…</span><br>The shorter part's share of the whole, <span class="kb">b</span> / (<span class="ka">a</span> + <span class="kb">b</span>). So a golden cut splits a whole of length 1 into φ and φ².</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section aria-labelledby="pw-t">
+  <div class="head">
+    <h2 id="pw-t">One scale, stepping by Φ</h2>
+    <p>Every mark on the frame is a power of Φ times the length you call 1. Each step is the sum of the two below it, Φⁿ⁺¹ = Φⁿ + Φⁿ⁻¹, so Lucas and Fibonacci numbers write each power exactly: Φⁿ = (Lₙ + Fₙ√5) / 2. The decimals below are computed from that form.</p>
+  </div>
+  <div class="ladder" id="ladder"></div>
+</section>
+
+<section id="features" aria-labelledby="ft-t">
+  <div class="head">
+    <h2 id="ft-t">A precision instrument, kept simple</h2>
+    <p>The demo above shows the frame on this page. The browser extension, the offline app and the desktop app carry the same tools to any page, screenshot, photo or program.</p>
+  </div>
+  <div class="feat" id="feat"></div>
+</section>
+
+<section id="get" aria-labelledby="get-t">
+  <div class="head">
+    <h2 id="get-t">Online, in your browser, offline or on the desktop</h2>
+    <p>The same instrument in four places. The extension, the offline app and the desktop app are being built now; their buttons light up when each is ready.</p>
+  </div>
+  <div class="get">
+    <div class="card"><span class="pill ok">Ready</span><h3>On this page</h3><p>Try the frame, the scale and every overlay on the drawing above. Nothing to install.</p><div class="btns"><a class="btn primary" href="#demo">Open the demo</a></div></div>
+    <div class="card"><span class="pill">In development</span><h3>Browser extension</h3><p>Lays the frame over any web page from a toolbar button. Planned for Chrome, Edge, Brave and Firefox, with the fewest permissions that work.</p><div class="btns"><a class="btn" aria-disabled="true" role="link">Add to Chrome</a><a class="btn" aria-disabled="true" role="link">Add to Firefox</a></div></div>
+    <div class="card"><span class="pill">In development</span><h3>Offline app</h3><p>Install this page as an app and measure screenshots or photos you drop in, with no connection at all.</p><div class="btns"><a class="btn" aria-disabled="true" role="link">Install the app</a><a class="btn" aria-disabled="true" role="link">Download zip</a></div></div>
+    <div class="card"><span class="pill">In development</span><h3>Desktop app</h3><p>A clear, always-on-top frame over any app or the desktop itself: drawing programs, PDFs, photos, video. Planned for Windows, macOS and Linux.</p><div class="btns"><a class="btn" aria-disabled="true" role="link">Windows</a><a class="btn" aria-disabled="true" role="link">macOS</a><a class="btn" aria-disabled="true" role="link">Linux</a></div></div>
+  </div>
+  <p class="hint">Browsers install extensions from their own stores. Until the listings are live, the download comes with short steps for loading it by hand.</p>
+</section>
+
+<section id="precision" aria-labelledby="pr-t">
+  <div class="two">
+    <div>
+      <h2 id="pr-t">Exact ratios, honest lengths</h2>
+      <p>Every mark is placed from the exact form of its power, recomputed in floating point and checked to 1e-12. The ratio between any two marks is therefore exact for every practical purpose.</p>
+      <div class="formula">Φ = (1 + √5) / 2 · φ = 1 / Φ = Φ − 1</div>
+      <p>Lengths are another matter. A screen pixel is not a fixed size: browser zoom, the display's pixel density and the screen itself change how long a pixel is. The Phi Checker shows the zoom it sees, and the <a href="https://sacred-geometry.github.io/YinYangGenerator/" target="_blank" rel="noopener">Yin Yang Generator's screen check</a> lets you verify a ruler against your screen and see the tolerance.</p>
+      <p class="zoom num" id="zoom"></p>
+    </div>
+    <div>
+      <h2>Free, and private</h2>
+      <p>The Phi Checker is free and open source. It runs entirely on your own device and makes no calls to anyone else, not even for fonts.</p>
+      <ul class="nos"><li>No signup or account</li><li>No ads</li><li>No tracking or analytics</li><li>No third-party fonts or scripts</li><li>Nothing you measure is sent anywhere</li><li>Settings stay in your browser</li></ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>By Giacomo Aureo. Part of <a href="https://github.com/Sacred-Geometry" target="_blank" rel="noopener">Sacred Geometry</a>: <a href="https://sacred-geometry.github.io/golden-section/" target="_blank" rel="noopener">Golden Section</a> · <a href="https://sacred-geometry.github.io/golden-angle/" target="_blank" rel="noopener">Golden Angle</a> · <a href="https://sacred-geometry.github.io/nine-square/" target="_blank" rel="noopener">Nine Square</a> · <a href="https://sacred-geometry.github.io/forms/" target="_blank" rel="noopener">Forms</a> · <a href="https://sacred-geometry.github.io/YinYangGenerator/" target="_blank" rel="noopener">Yin Yang Generator</a>. Source on <a href="https://github.com/Sacred-Geometry/phi-checker" target="_blank" rel="noopener">GitHub</a>.</p>
+  <p class="muted small">Notation: Φ = 1.618…, φ = 0.618…. The temple front is drawn for this page.</p>
+</footer>
+
+<script src="js/demo.js"></script>
+</body>
+</html>
