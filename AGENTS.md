@@ -59,7 +59,7 @@ The owner plans work in a private ledger (the Stage 2 ledger, project key `pc`).
 - **Start:** the owner pastes `Ledger: <link>`, `/start-session S<n>` and a brief.
 - **End:** `/end-session` rewrites `docs/HANDOFF.md` and prints a `ledger-sync` JSON block with `"project": "pc"`.
 - **Private steps:** read them in the ledger (`db_get` on `pc-items/S<n>`). Nothing private goes into this repo.
-- The session commands, `docs/BUILD-PLAN.md` and `docs/HANDOFF.md` arrive in the scaffold step (S3).
+- The session commands are in `.claude/commands/`. `docs/BUILD-PLAN.md` and `docs/HANDOFF.md` point to the Stage 2 files `docs/stage2/pc-PLAN.md` and `docs/stage2/pc-HANDOFF.md`.
 
 ## Outside audits
 
@@ -68,3 +68,7 @@ Outside audits from NVIDIA and the OpenRouter free tier are set up for this envi
 ## Model and effort
 
 The owner sets these before pasting the brief. Opus 5.5 · high: the overlay core, measuring and the extension. Sonnet 5.5 · medium: most features. Haiku 5.5 · low: docs and small text changes.
+
+## Stage 2 · 3D pages
+
+The 3D pages (Platonic Solids, Torus, Human Body, Cosmic Planes) are planned in a second private ledger. For any Stage 2 step, read `docs/stage2/AGENTS-3D.md` first; where it differs for a 3D page, it wins.

@@ -1,1 +1,35 @@
-# phi-check
+# Phi Checker · Golden Calipers
+
+An overlay that measures anything on screen in powers of the golden ratio, for design, architecture and any precision work. A golden frame, marked Φ and φ on all four edges, that you lay over a drawing, a photo, a web page or (later) any app.
+
+Planned live address: https://sacred-geometry.github.io/phi-checker/ (GitHub Pages, `main`, root).
+
+Free, no signup, no ads, no tracking and no third-party calls: no analytics, no CDN fonts or scripts. Nothing the tool sees leaves the browser.
+
+By Giacomo Aureo. Part of the Sacred Geometry pages with [Golden Section](https://github.com/Sacred-Geometry/golden-section), [Golden Angle](https://github.com/Sacred-Geometry/golden-angle), [Nine Square](https://github.com/Sacred-Geometry/nine-square), [Forms](https://github.com/Sacred-Geometry/forms) and the [Yin Yang Generator](https://github.com/Sacred-Geometry/YinYangGenerator).
+
+## What is here
+
+- `index.html`, `css/`, `js/`: the explanation and demo page, with the instrument drawn over a temple front. Static files, no build step.
+- `tools/validate.mjs`: checks the page and fails on any outside request. It runs on every push and pull request.
+- Planned: a browser extension (Chromium browsers and Firefox from one Manifest V3 folder), an offline web app and a desktop overlay app, all built from this repo and running the same core files.
+
+## Run it
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open `http://localhost:8000/`. Check it with:
+
+```bash
+node tools/validate.mjs
+```
+
+## Notation
+
+Capital Φ = (1 + √5) / 2 = 1.618…; small φ = 1 / Φ = Φ − 1 = 0.618…. Powers come from the exact form Φⁿ = (Lₙ + Fₙ√5) / 2 (Lucas and Fibonacci numbers) and are recomputed in floating point, checked to 1e-12. Ratios between marks are exact; a CSS pixel is not a fixed physical length, because browser zoom, the device pixel ratio and the display change it.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under the [MIT License](LICENSE).
