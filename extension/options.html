@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phi Checker options</title>
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<main>
+  <h1>Phi Checker options</h1>
+  <p class="lede">How the golden frame starts on a page. These are kept in this browser only, for this extension; nothing is synced or sent.</p>
+
+  <form id="f">
+    <fieldset>
+      <legend>The frame</legend>
+      <p class="note">Shape it starts in</p>
+      <label><input type="radio" name="shape" value="frame"> Golden rectangle</label>
+      <label><input type="radio" name="shape" value="h"> Horizontal strip</label>
+      <label><input type="radio" name="shape" value="v"> Vertical strip</label>
+      <label for="op">Opacity of fill and labels</label>
+      <label><input type="range" id="op" name="op" min="0" max="100" step="5"><output id="op-out" for="op"></output></label>
+      <label><input type="checkbox" name="ext"> Extend phi marks</label>
+      <label><input type="checkbox" name="more"> Show more powers of φ</label>
+      <label>Colors <select name="theme"><option value="auto">As the system</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Measuring</legend>
+      <label><input type="radio" name="mode" value="points"> Points: a chain of lengths, ratios and corner angles</label>
+      <label><input type="radio" name="mode" value="angle"> Angle: a vertex and two arms</label>
+      <label><input type="checkbox" name="guides"> Golden angle guide at each corner</label>
+      <label><input type="checkbox" name="refs"> Guides at 36°, 72° and 108°</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Magnifier</legend>
+      <label>Magnification <select name="zoom"><option value="2">2×</option><option value="3">3×</option><option value="5">5×</option><option value="8">8×</option><option value="10">10×</option><option value="13">13×</option></select></label>
+      <label><input type="radio" name="at" value="off"> Beside the cursor</label>
+      <label><input type="radio" name="at" value="on"> On the cursor</label>
+      <p class="note">The magnifier takes a picture of the visible tab when you turn it on and after you scroll. The picture stays in memory, is dropped when the magnifier turns off, and is never saved or sent.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Between visits</legend>
+      <label><input type="checkbox" name="remember"> Start where I left off (the frame's place, size and switches)</label>
+      <p class="note">Off: every page starts from the options above. Turning it off forgets the last frame.</p>
+    </fieldset>
+
+    <div class="row">
+      <button type="submit">Save</button>
+      <button type="button" class="quiet" id="reset">Back to the defaults</button>
+      <span id="said" role="status" aria-live="polite"></span>
+    </div>
+  </form>
+
+  <h2>Starting it</h2>
+  <p>Click the Phi Checker button in the toolbar, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>. Again hides it; so does <kbd>Esc</kbd> with the frame focused. The browser's extension settings can change the shortcut (Chromium browsers: Extensions, Keyboard shortcuts; Firefox: Add-ons, the gear, Manage extension shortcuts).</p>
+  <p>Phi Checker asks for two permissions only: to act on the tab you start it on (activeTab) and to put its own scripts there (scripting). It can't see other tabs and has no access to any site until you start it there.</p>
+  <h2>Where it can't draw</h2>
+  <p>Browsers keep some pages closed to every extension: their settings and built-in pages, other extensions' pages, the extension stores, some built-in PDF viewers, and pages made in the browser. Local files work only if you allow file access in the extension's settings. For those, and for any app or the desktop, the desktop overlay app draws a frame over the whole screen.</p>
+  <h2>Pixels and zoom</h2>
+  <p>Ratios between marks are exact (recomputed, checked to 1e-12). A CSS pixel is not a fixed length: browser zoom and the screen's pixel density change it. To check your own screen, use the <a href="https://sacred-geometry.github.io/YinYangGenerator/" target="_blank" rel="noopener">Yin Yang Generator's screen check</a>.</p>
+  <footer>Phi Checker · Golden Calipers. Free and open source. By Giacomo Aureo.</footer>
+</main>
+<script src="prefs.js"></script>
+<script src="options.js"></script>
+</body>
+</html>
