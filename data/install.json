@@ -1,5 +1,5 @@
 {
-  "released": false,
+  "released": true,
   "extensionZip": "https://github.com/Sacred-Geometry/phi-checker/releases/latest/download/phi-checker-extension.zip",
   "desktop": {
     "windows": "https://github.com/Sacred-Geometry/phi-checker/releases/latest/download/phi-checker-windows-setup.exe",
