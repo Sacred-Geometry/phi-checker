@@ -20,12 +20,12 @@
   const { PHI, phi } = C;
   const NS = "http://www.w3.org/2000/svg";
 
-  const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 60, ext: false, more: false, free: false, rx: 0, ry: 0,
+  const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 60, ext: false, more: false, free: false, rx: 0, ry: 0, tbx: false, tdet: false, tx: 0, ty: 0,
     circles: false, rout: 3, rin: 4, tri: false, tkind: "tri", tdepth: 6, spiral: false, skind: "arcs", mirror: false, pent: false, pkind: "both", pdepth: 2, gangle: false, grot: 0, gat: "center", gkind: "both", gmirror: false, glab: true });
   // the values a state key may take, besides its type
   const ENUM = { shape: ["frame", "h", "v"], tkind: ["tri", "gnomon"], skind: ["arcs", "log", "both"], pkind: ["both", "pentagon", "star"], gat: ["center", "nw", "ne", "se", "sw"], gkind: ["golden", "both"] };
   const RANGE = { rout: [0, 5], rin: [0, 6], tdepth: [1, 8], pdepth: [1, 4], grot: [0, 359] };
-  const UNIT_MIN = -6, UNIT_MAX = 6;     // where the 1 mark may sit, as a power of Φ
+  const UNIT_MIN = -16, UNIT_MAX = 16;   // where the 1 mark may sit, and how far the marks run either side of it, as powers of Φ (Φ¹⁶ ≈ 2207 covers a screen 8K wide)
   const KEEP = 24;                        // px of the frame that always stay inside the container
   const MINMARK = 6;                      // px: the nearest a mark may lie to the start of its edge
   const STRIP = 30;                       // thickness of a strip, px
@@ -148,7 +148,7 @@
   function pick(s) {
     const o = {}; if (s) for (const k in DEFAULTS) if (k in s && typeof s[k] === typeof DEFAULTS[k]) o[k] = s[k];
     for (const k in ENUM) if (k in o && !ENUM[k].includes(o[k])) delete o[k];
-    for (const k of ["x", "y", "w", "h", "rx", "ry"]) if (k in o && !Number.isFinite(o[k])) delete o[k];
+    for (const k of ["x", "y", "w", "h", "rx", "ry", "tx", "ty"]) if (k in o && !Number.isFinite(o[k])) delete o[k];
     for (const k in RANGE) if (k in o) { if (Number.isFinite(o[k])) o[k] = clamp(Math.round(o[k]), RANGE[k][0], RANGE[k][1]); else delete o[k]; }
     return o;
   }
@@ -192,11 +192,17 @@
     // ---------- geometry ----------
     // A strip is its measured length plus a toolbar at its end. The toolbar wraps to 2 or 3 lines when the container is short,
     // and the length is held to what fits (I9: a vertical strip no longer runs past the bottom).
+    // A strip whose toolbar was dragged away (tdet) keeps nothing back for it: it may run the full width or height of the container.
     function layout() {
       const horiz = S.shape === "h", A = (horiz ? W : H - 12) - 2 * MARGIN, c = cell();   // a vertical strip also leaves 12 px above its top end for the label and handle
-      let L = 1; while (L < 3 && A - Math.ceil(nStrip / L) * c - GAP < MINLEN) L++;
+      let L = 1;
+      if (S.tdet) {
+        while (L < 3 && Math.ceil(nStrip / L) * c > (horiz ? W : H) - 2 * MARGIN) L++;
+        return { L, rail: Math.ceil(nStrip / L) * c, c, avail: Math.max(40, A), res: 0, len: clamp(S.w * W, Math.min(60, A), Math.max(40, A)) };
+      }
+      while (L < 3 && A - Math.ceil(nStrip / L) * c - GAP < MINLEN) L++;
       const rail = Math.ceil(nStrip / L) * c, avail = Math.max(40, A - rail - GAP);
-      return { L, rail, c, avail, len: clamp(S.w * W, Math.min(60, avail), avail) };
+      return { L, rail, c, avail, res: rail + GAP, len: clamp(S.w * W, Math.min(60, avail), avail) };
     }
     function frame() {
       const x = S.x * W, y = S.y * H, w = S.w * W;
@@ -227,8 +233,8 @@
         return;
       }
       // a strip stays whole inside the container: its measured length, its toolbar and the room for its labels
-      const l = layout(), horiz = S.shape === "h", cross = Math.max(STRIP, l.L * l.c);
-      const bw = horiz ? f.w + GAP + l.rail : cross, bh = horiz ? cross : f.h + GAP + l.rail;
+      const l = layout(), horiz = S.shape === "h", cross = S.tdet ? STRIP : Math.max(STRIP, l.L * l.c);
+      const bw = horiz ? f.w + l.res : cross, bh = horiz ? cross : f.h + l.res;
       const px = horiz ? MARGIN : MARGIN + PAD, py = horiz ? MARGIN + PAD : MARGIN + 12;
       S.x = clamp(f.x, px, Math.max(px, W - px - bw)) / W;
       S.y = clamp(f.y, py, Math.max(py, H - py - bh)) / H;
@@ -512,7 +518,7 @@
     function pullEdge(side, f, dx, dy, free, freed) {
       if (S.shape !== "frame") {
         const l = layout(), horiz = S.shape === "h", len = horiz ? f.w : f.h, d = horiz ? dx : dy, far = side === "e" || side === "s";
-        const room = far ? (horiz ? W - MARGIN - GAP - l.rail - f.x : H - MARGIN - 12 - GAP - l.rail - f.y) : (horiz ? f.x + f.w - MARGIN : f.y + f.h - MARGIN - 12);
+        const room = far ? (horiz ? W - MARGIN - l.res - f.x : H - MARGIN - 12 - l.res - f.y) : (horiz ? f.x + f.w - MARGIN : f.y + f.h - MARGIN - 12);
         const lim = Math.min(l.avail, room), nl = clamp(len + (far ? d : -d), Math.min(60, lim), Math.max(Math.min(60, lim), lim));
         if (horiz) S.x = (far ? f.x : f.x + f.w - nl) / W; else S.y = (far ? f.y : f.y + f.h - nl) / H;
         S.w = nl / W; keepIn(); return;
@@ -639,6 +645,8 @@
       loupe: '<g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6" stroke-linecap="round"/></g>',
       min: '<rect x="1.5" y="8" width="21" height="8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 8v8M15.5 8v8" stroke="currentColor"/>',
       grip: '<g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g>',
+      expand: '<path d="M5 6l6 6-6 6M12 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+      collapse: '<path d="M19 6l-6 6 6 6M12 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
       restore: '<rect x="2.5" y="6" width="19" height="11.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M14.2 6v11.7" stroke="currentColor"/>',
     };
     const dpr = () => root.devicePixelRatio || 1;
@@ -699,6 +707,7 @@
         { t: "note", text: "A CSS pixel is not a fixed length. Browser zoom and the screen's pixel density change it; the device pixels per CSS pixel above is what this window sees. Ratios between marks do not change." },
         { t: "chips", label: "Shape", opts: [["frame", "Golden rectangle"], ["h", "Horizontal strip"], ["v", "Vertical strip"]], get: () => S.shape, set: (v) => set({ shape: v }) },
         { t: "switch", label: "Free corners (Shift does the same)", when: () => S.shape === "frame", get: () => S.free, set: (v) => set({ free: v }) },
+        { t: "acts", when: () => S.shape !== "frame" && S.tdet, opts: [["Dock the toolbar at the strip's end", () => { set({ tdet: false, tx: 0, ty: 0 }); say("Toolbar docked at the strip's end."); }, "Put the toolbar back at the end of the strip"]] },
         { t: "link", text: "Check your screen's tolerance (Yin Yang Generator)", href: SCREEN_CHECK } ] },
       { id: "look", name: "Opacity and marks", icon: "look", items: [
         { t: "chips", label: "Presets", opts: [[100, "Solid"], [0, "See-through"]], get: () => S.op, set: (v) => set({ op: v }) },
@@ -714,14 +723,18 @@
     // I22: a grip at the head of a strip's toolbar. Drag it to move the strip; click it (or Enter) to turn the strip between lying and
     // standing; Shift and the arrow keys move it by 10 px. The strip keeps its start and its length.
     function turnStrip() { if (S.shape === "frame") return; set({ shape: S.shape === "h" ? "v" : "h" }); say(S.shape === "h" ? "Strip lying horizontal." : "Strip standing vertical."); }
-    const grip = { id: "grip", icon: "grip", run: turnStrip, grip: true,
-      get name() { return S.shape === "v" ? "Grip: drag to move, click to lay the strip flat" : "Grip: drag to move, click to stand the strip upright"; } };
+    // The grip also frees the toolbar from the strip's end: drag it anywhere (tdet, tx, ty), so the strip can run the whole screen. The strip
+    // itself is moved by its body. "Dock the toolbar" in the Size menu puts the toolbar back at the end.
+    const grip = { id: "grip", icon: "grip", run: turnStrip, grip: true, stripRail: true,
+      get name() { return (S.shape === "v" ? "Grip: drag to move the toolbar, click to lay the strip flat" : "Grip: drag to move the toolbar, click to stand the strip upright") + (S.tdet ? "; the Size menu docks it again" : ""); } };
     // D10: the same grip at the head of the frame's toolbar moves the toolbar by itself, so it can be put out of the way of the ruler; click it
     // (or Enter) to put the toolbar back in its place; Shift and the arrow keys move it by 10 px. rx and ry keep the offset (fractions of the stage).
     const railGrip = { id: "fgrip", icon: "grip", grip: true, rail: true,
       get name() { return S.rx || S.ry ? "Grip: drag to move the toolbar, click to put it back" : "Grip: drag to move the toolbar out of the way"; },
       run: () => { if (S.rx || S.ry) { set({ rx: 0, ry: 0 }); say("Toolbar back in its place."); } } };
     const minimize = { id: "min", name: "Minimize to a strip", icon: "min", run: () => { toggleStrip(); focusIn(railStrip, "restore"); } };
+    const expandTb = { id: "tbx", name: "Show all tools", icon: "expand", run: () => { set({ tbx: true }); focusIn(railFull, "tbxoff"); say("All tools shown."); } };
+    const collapseTb = { id: "tbxoff", name: "Show fewer tools", icon: "collapse", run: () => { set({ tbx: false }); focusIn(railFrame, "tbx"); say("Compact toolbar."); } };
     const restore = { id: "restore", name: "Back to the golden frame", icon: "restore", run: () => { toggleStrip(); focusIn(railFrame, "min"); } };
 
     // menus: one per tool, built once and refreshed from the state
@@ -783,7 +796,7 @@
           b.style.cursor = "move"; b.style.touchAction = "none";
           b.addEventListener("pointerdown", (e) => {
             if (e.button > 0) return; closeMenu(false);
-            gripDrag = { id: e.pointerId, cx: e.clientX, cy: e.clientY, x: tool.rail ? S.rx : S.x, y: tool.rail ? S.ry : S.y, moved: false };
+            gripDrag = { id: e.pointerId, cx: e.clientX, cy: e.clientY, x: tool.stripRail ? stripRailAt.x : S.rx, y: tool.stripRail ? stripRailAt.y : S.ry, moved: false };
             try { b.setPointerCapture(e.pointerId); } catch (_) { /* capture is a nicety */ }
           });
           b.addEventListener("pointermove", (e) => {
@@ -791,8 +804,8 @@
             const hb = host.getBoundingClientRect(), k = W / (hb.width || W), dx = (e.clientX - gripDrag.cx) * k, dy = (e.clientY - gripDrag.cy) * k;
             if (!gripDrag.moved && Math.hypot(dx, dy) < 4) return;
             gripDrag.moved = true;
-            if (tool.rail) { S.rx = gripDrag.x + dx / W; S.ry = gripDrag.y + dy / H; railSet = true; } else { S.x = gripDrag.x + dx / W; S.y = gripDrag.y + dy / H; keepIn(); }
-            render();
+            if (tool.stripRail) { S.tdet = true; S.tx = (gripDrag.x + dx) / W; S.ty = (gripDrag.y + dy) / H; } else { S.rx = gripDrag.x + dx / W; S.ry = gripDrag.y + dy / H; }
+            railSet = true; render();
           });
           const gripEnd = (e) => { if (gripDrag && e.pointerId === gripDrag.id) { if (gripDrag.moved) commit(); else gripDrag = null; } };
           b.addEventListener("pointerup", gripEnd); b.addEventListener("pointercancel", (e) => { gripEnd(e); gripDrag = null; });
@@ -808,8 +821,8 @@
         const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
         if (btns[i].tool.grip && e.shiftKey && mv) {
           e.preventDefault(); e.stopPropagation();
-          if (btns[i].tool.rail) { S.rx += mv[0] * 10 / W; S.ry += mv[1] * 10 / H; railSet = true; } else { S.x += mv[0] * 10 / W; S.y += mv[1] * 10 / H; keepIn(); }
-          render(); commit(); return;
+          if (btns[i].tool.stripRail) { S.tdet = true; S.tx = (stripRailAt.x + mv[0] * 10) / W; S.ty = (stripRailAt.y + mv[1] * 10) / H; } else { S.rx += mv[0] * 10 / W; S.ry += mv[1] * 10 / H; }
+          railSet = true; render(); commit(); return;
         }
         if (j >= 0) { e.preventDefault(); e.stopPropagation(); btns[j].b.focus({ preventScroll: true }); }
         else if (k === "Escape") { e.preventDefault(); e.stopPropagation(); if (menuOpen) closeMenu(true); else hide(); }
@@ -818,9 +831,11 @@
       ui.appendChild(r);
       return { el: r, btns };
     }
-    let gripDrag = null, railSet = false;   // railSet: the next drawing writes the frame toolbar's clamped place back into rx and ry
+    let gripDrag = null, railSet = false, stripRailAt = { x: 0, y: 0 };   // stripRailAt: where the strip's toolbar was last drawn, px   // railSet: the next drawing writes the frame toolbar's clamped place back into rx and ry
     const railStrip = buildRail("Phi Checker strip tools", [grip].concat(tools, [restore]));
-    const railFrame = buildRail("Phi Checker frame tools", [railGrip, tools.find((t) => t.id === "size")].concat((o.frameTools || []).map((id) => tools.find((t) => t.id === id)).filter(Boolean), [minimize]));
+    const railFrame = buildRail("Phi Checker frame tools", [railGrip, tools.find((t) => t.id === "size")].concat((o.frameTools || []).map((id) => tools.find((t) => t.id === id)).filter(Boolean), [expandTb, minimize]));
+    const railFull = buildRail("Phi Checker frame tools, all", [railGrip].concat(tools, [collapseTb, minimize]));
+    const rails = [railStrip, railFrame, railFull];
     for (const k in menus) ui.appendChild(menus[k].el);
     function focusIn(rail, id) { const x = rail.btns.find((y) => y.tool.id === id); if (x) x.b.focus({ preventScroll: true }); }
 
@@ -834,7 +849,7 @@
       if (!menuOpen) return;
       const { tool, btn } = menuOpen; menuOpen = null;
       menus[tool.id].el.hidden = true;
-      for (const r of [railStrip, railFrame]) for (const x of r.btns) if (x.tool === tool) x.b.setAttribute("aria-expanded", "false");
+      for (const r of rails) for (const x of r.btns) if (x.tool === tool) x.b.setAttribute("aria-expanded", "false");
       if (refocus && !btn.closest(".rail").hidden) btn.focus({ preventScroll: true });
     }
     // beside the button that opened it: below, above, to the right or to the left, whichever fits first (vertical strips try the sides first)
@@ -856,7 +871,7 @@
     ui.addEventListener("focusout", (e) => { if (menuOpen && e.relatedTarget && !ui.contains(e.relatedTarget) && e.relatedTarget !== host) closeMenu(false); });
 
     function refreshUI() {
-      for (const r of [railStrip, railFrame]) for (const x of r.btns) {
+      for (const r of rails) for (const x of r.btns) {
         const on = !!(x.tool.on && x.tool.on()), name = x.tool.name + (on ? ", on" : "");
         x.b.setAttribute("aria-label", name); x.tip.textContent = name; if (on) x.b.setAttribute("data-on", ""); else x.b.removeAttribute("data-on");
       }
@@ -865,33 +880,39 @@
     function syncUI(f) {
       const strip = S.shape !== "frame", c = cell(), l = layout();
       railStrip.el.hidden = !strip;
-      const nF = railFrame.btns.length;
-      railFrame.el.hidden = strip;
+      railFrame.el.hidden = strip || S.tbx; railFull.el.hidden = strip || !S.tbx;
       if (strip) {
         const horiz = S.shape === "h", st = railStrip.el.style, per = Math.ceil(nStrip / l.L);
-        st.left = (horiz ? f.x + f.w + GAP : (l.L === 1 ? f.x + (STRIP - c) / 2 : f.x)) + "px";
-        st.top = (horiz ? (l.L === 1 ? f.y + (STRIP - c) / 2 : f.y) : f.y + f.h + GAP) + "px";
-        st.width = (horiz ? l.rail : l.L * c) + "px"; st.height = (horiz ? l.L * c : l.rail) + "px"; st.flexDirection = horiz ? "row" : "column";
+        const rw = horiz ? l.rail : l.L * c, rh = horiz ? l.L * c : l.rail;
+        let px = horiz ? f.x + f.w + GAP : (l.L === 1 ? f.x + (STRIP - c) / 2 : f.x), py = horiz ? (l.L === 1 ? f.y + (STRIP - c) / 2 : f.y) : f.y + f.h + GAP;
+        if (S.tdet) {          // dragged away: it keeps its own place, inside the container
+          px = clamp(S.tx * W, MARGIN, Math.max(MARGIN, W - MARGIN - rw)); py = clamp(S.ty * H, MARGIN, Math.max(MARGIN, H - MARGIN - rh));
+          if (railSet) { S.tx = px / W; S.ty = py / H; }
+        }
+        railSet = false; stripRailAt = { x: px, y: py };
+        st.left = px + "px"; st.top = py + "px"; st.width = rw + "px"; st.height = rh + "px"; st.flexDirection = horiz ? "row" : "column";
         railStrip.el.setAttribute("aria-orientation", horiz ? "horizontal" : "vertical");
-        railStrip.el.setAttribute("data-tip", horiz ? (f.y + STRIP / 2 < H / 2 ? "below" : "above") : (f.x < W / 2 ? "right" : "left"));
+        railStrip.el.setAttribute("data-tip", horiz ? (py + rh / 2 < H / 2 ? "below" : "above") : (px < W / 2 ? "right" : "left"));
         railStrip.btns.forEach((x, i) => {
           x.b.style.width = x.b.style.height = c + "px";
-          const bx = f.x + f.w + GAP + (i % per) * c + c / 2;
+          const bx = px + (i % per) * c + c / 2;
           if (horiz && bx > W - 90) x.b.setAttribute("data-al", "r"); else if (horiz && bx < 90) x.b.setAttribute("data-al", "l"); else x.b.removeAttribute("data-al");
         });
-      } else if (!railFrame.el.hidden) {
-        // inside the frame's top right corner when it fits; else (a narrow strip of a frame) just beyond its right edge, clear of the marks.
-        // rx and ry move it from there, and it stays inside the container.
-        const fits = f.w >= Math.max(140, nF * c + 24) && f.h >= 56, bx = fits ? f.x + f.w - 8 - nF * c : f.x + f.w + 44, by = fits ? f.y + 8 : f.y;
-        const px = clamp(bx + S.rx * W, MARGIN, Math.max(MARGIN, W - MARGIN - nF * c)), py = clamp(by + S.ry * H, MARGIN, Math.max(MARGIN, H - MARGIN - c));
+      } else {
+        // the frame's toolbar: inside the frame's top right corner when it fits; else (a narrow strip of a frame) just beyond its right edge, clear of
+        // the marks. rx and ry move it from there, and it stays inside the container. All tools (tbx) wrap to rows as wide as the frame.
+        const rf = S.tbx ? railFull : railFrame, nF = rf.btns.length, maxCols = Math.max(1, Math.min(nF, Math.floor((W - 2 * MARGIN) / c)));
+        const cols = S.tbx ? Math.min(maxCols, Math.max(Math.min(5, nF), Math.floor((f.w - 16) / c))) : nF, rows = Math.ceil(nF / cols);
+        const fits = f.w >= Math.max(140, cols * c + 24) && f.h >= Math.max(56, rows * c + 24), bx = fits ? f.x + f.w - 8 - cols * c : f.x + f.w + 44, by = fits ? f.y + 8 : f.y;
+        const px = clamp(bx + S.rx * W, MARGIN, Math.max(MARGIN, W - MARGIN - cols * c)), py = clamp(by + S.ry * H, MARGIN, Math.max(MARGIN, H - MARGIN - rows * c));
         if (railSet) { S.rx = (px - bx) / W; S.ry = (py - by) / H; railSet = false; }
-        const st = railFrame.el.style; st.left = px + "px"; st.top = py + "px"; st.width = nF * c + "px"; st.height = c + "px"; st.flexDirection = "row";
-        railFrame.el.setAttribute("data-tip", "below"); railFrame.el.setAttribute("aria-orientation", "horizontal");
-        railFrame.btns.forEach((x) => { x.b.style.width = x.b.style.height = c + "px"; x.b.removeAttribute("data-al"); });
+        const st = rf.el.style; st.left = px + "px"; st.top = py + "px"; st.width = cols * c + "px"; st.height = rows * c + "px"; st.flexDirection = "row";
+        rf.el.setAttribute("data-tip", py + rows * c + 120 > H && py > 120 ? "above" : "below"); rf.el.setAttribute("aria-orientation", "horizontal");
+        rf.btns.forEach((x) => { x.b.style.width = x.b.style.height = c + "px"; x.b.removeAttribute("data-al"); });
       }
       // an open menu follows its tool to the toolbar that is showing now, or closes if there is none
       if (menuOpen) {
-        const vis = [railStrip, railFrame].filter((r) => !r.el.hidden), x = vis.map((r) => r.btns.find((y) => y.tool === menuOpen.tool)).find(Boolean);
+        const vis = rails.filter((r) => !r.el.hidden), x = vis.map((r) => r.btns.find((y) => y.tool === menuOpen.tool)).find(Boolean);
         if (!x) { const had = menus[menuOpen.tool.id].el.contains(shadow.activeElement); closeMenu(false); if (had) (vis.length ? vis[0].btns[0].b : g).focus({ preventScroll: true }); } else { if (x.b !== menuOpen.btn) { menuOpen.btn.setAttribute("aria-expanded", "false"); menuOpen.btn = x.b; x.b.setAttribute("aria-expanded", "true"); } placeMenu(); }
       }
       refreshUI();

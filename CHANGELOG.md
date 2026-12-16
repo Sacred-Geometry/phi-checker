@@ -1,6 +1,15 @@
 # Changelog
 
-Phi Checker · Golden Calipers. Versions: the page and the release share the tag (`v1.1`); the extension's manifest says `1.1`, the desktop app `1.1.0`.
+Phi Checker · Golden Calipers. Versions: the page and the release share the tag (`v1.2`); the extension's manifest says `1.2`, the desktop app `1.2.0`.
+
+## 1.2 (December 16, 2026)
+
+Notes for the GitHub release: [docs/release-notes/v1.2.md](docs/release-notes/v1.2.md).
+
+- The scale no longer stops at Φ⁶ and φ⁶: with more steps on, marks run up to Φ¹⁶ and down to φ¹⁶ either side of the 1, as far as the edge reaches, and the 1 may sit at any of those powers whose mark lies on the edge. `UNIT_MIN` and `UNIT_MAX` are now −16 and 16.
+- The frame's compact toolbar ends with a **Show all tools** button: every tool (Powers of φ, Size, Opacity, Click to measure, the golden figures, the Magnifier) lays out in rows beside the grip, with **Show fewer tools** to fold it back. New state key `tbx`.
+- A strip's toolbar can be dragged away from the strip's end by its grip, so the strip runs the full width or height of the screen with nothing held back for the toolbar. The strip itself moves by its body or the arrow keys; **Dock the toolbar at the strip's end** in the Size and screen menu puts the toolbar back. New state keys `tdet`, `tx`, `ty`.
+- The offline cache is `phi-checker-v9`.
 
 ## 1.1 (December 16, 2026)
 
