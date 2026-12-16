@@ -78,6 +78,14 @@ main>section+section{border-top:1px solid var(--line)}
 .menu p{margin:.4rem 0 0;font-size:.85rem;color:var(--muted)}
 .stage{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;background:var(--sky)}
 #scene{display:block;width:100%;height:auto}
+.stage.drop{outline:2px dashed var(--accent);outline-offset:-4px}
+.pic{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem .8rem;padding:.7rem .9rem;border-top:1px solid var(--line)}
+.pic .hint{margin:0;flex:1 1 16rem}
+.pic input:focus-visible + .btn{outline:2px solid var(--accent);outline-offset:2px}
+.get .steps{font-family:var(--sans);margin:.2rem 0 .9rem;font-size:.9rem;color:var(--soft)}
+.get .steps summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.get .steps ol{margin:.4rem 0 0;padding-left:1.2rem}
+.get .state{font:.85rem/1.4 var(--sans);color:var(--muted);margin:.6rem 0 0}
 .loupe{position:absolute;border-radius:50%;pointer-events:none;box-shadow:0 0 0 2px var(--gold),0 6px 24px rgba(0,0,0,.25);background:var(--sky);display:none}
 .loupe .lens{background:var(--sky)}
 .loupe::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--surface) 55%,transparent)}

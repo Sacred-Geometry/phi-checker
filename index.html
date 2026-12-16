@@ -14,6 +14,9 @@
 <meta property="og:url" content="https://sacred-geometry.github.io/phi-checker/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/phi-checker.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#835809">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
 <body>
 <a class="skip" href="#demo">Skip to the instrument</a>
@@ -102,6 +105,11 @@
     <div class="stage" id="stage">
       <svg id="scene" role="img" aria-labelledby="scene-t"><title id="scene-t">A temple front under a golden rectangle frame marked φ, 1 and Φ on each edge</title><g id="world"></g></svg>
           </div>
+    <div class="pic" id="pic">
+      <input type="file" id="pic-file" accept="image/*" class="sr"><label class="btn" for="pic-file">Measure your own picture</label>
+      <button type="button" class="chip" id="pic-back" hidden>Back to the drawing</button>
+      <span class="hint" id="pic-s" role="status" aria-live="polite">Drop a screenshot or photo on the drawing, paste one (<kbd>Ctrl</kbd>+<kbd>V</kbd>) or choose a file. It never leaves this browser.</span>
+    </div>
     <div class="measure" id="measure" hidden>
       <div class="bar"><b>Measure</b>
         <span class="row" role="group" aria-label="What to measure"><button type="button" class="chip" id="mm-points" aria-pressed="true">Points</button><button type="button" class="chip" id="mm-angle" aria-pressed="false">Angle</button></span>
@@ -160,13 +168,21 @@
 <section id="get" aria-labelledby="get-t">
   <div class="head">
     <h2 id="get-t">Online, in your browser, offline or on the desktop</h2>
-    <p>The same instrument in four places. The extension, the offline app and the desktop app are being built now; their buttons light up when each is ready.</p>
+    <p>The same instrument in four places. The downloads are on the release page; the store buttons appear here when the listings are live.</p>
   </div>
   <div class="get">
-    <div class="card"><span class="pill ok">Ready</span><h3>On this page</h3><p>Try the frame, the scale and every overlay on the drawing above. Nothing to install.</p><div class="btns"><a class="btn primary" href="#demo">Open the demo</a></div></div>
-    <div class="card"><span class="pill">In development</span><h3>Browser extension</h3><p>Lays the frame over any web page from a toolbar button. Planned for Chrome, Edge, Brave and Firefox, with the fewest permissions that work.</p><div class="btns"><a class="btn" aria-disabled="true" role="link">Add to Chrome</a><a class="btn" aria-disabled="true" role="link">Add to Firefox</a></div></div>
-    <div class="card"><span class="pill">In development</span><h3>Offline app</h3><p>Install this page as an app and measure screenshots or photos you drop in, with no connection at all.</p><div class="btns"><a class="btn" aria-disabled="true" role="link">Install the app</a><a class="btn" aria-disabled="true" role="link">Download zip</a></div></div>
-    <div class="card"><span class="pill">In development</span><h3>Desktop app</h3><p>A clear, always-on-top frame over any app or the desktop itself: drawing programs, PDFs, photos, video. Planned for Windows, macOS and Linux.</p><div class="btns"><a class="btn" aria-disabled="true" role="link">Windows</a><a class="btn" aria-disabled="true" role="link">macOS</a><a class="btn" aria-disabled="true" role="link">Linux</a></div></div>
+    <div class="card"><span class="pill ok">Ready</span><h3>On this page</h3><p>Try the frame, the scale and every overlay on the drawing above, or on a screenshot or photo you drop in. Nothing to install.</p><div class="btns"><a class="btn primary" href="#demo">Open the demo</a></div></div>
+    <div class="card"><span class="pill" id="ext-pill">Zip, then the stores</span><h3>Browser extension</h3><p id="ext-note">Lays the frame over any web page from a toolbar button, in Chrome, Edge, Brave and Firefox, with the fewest permissions that work. Browsers install extensions only from their own stores, so until the listings are live it comes as a zip you load by hand.</p><div class="btns" id="ext-stores"><a class="btn primary" id="ext-zip" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Download the zip</a></div>
+      <details class="steps"><summary>Load it by hand</summary>
+        <p><b>Chrome, Edge, Brave:</b></p>
+        <ol><li>Unzip it into a folder you will keep.</li><li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>, <code>brave://extensions</code>) and turn on <b>Developer mode</b>.</li><li>Click <b>Load unpacked</b> and choose the folder.</li></ol>
+        <p><b>Firefox</b> (one session; Firefox keeps only signed add-ons):</p>
+        <ol><li>Open <code>about:debugging#/runtime/this-firefox</code>.</li><li>Click <b>Load Temporary Add-on…</b> and choose <code>manifest.json</code> in the folder.</li></ol>
+      </details></div>
+    <div class="card"><span class="pill ok">Works offline</span><h3>Offline app</h3><p>Install this page as an app and measure screenshots or photos you drop in, with no connection at all. Nothing you open is sent anywhere.</p><div class="btns"><button type="button" class="btn primary" id="pwa-install">Install the app</button></div>
+      <details class="steps" id="pwa-how"><summary>If there is no install prompt</summary><ol><li>Chrome, Edge, Brave: the install icon in the address bar, or the menu, then <b>Install Phi Checker</b>.</li><li>Safari on iPhone and iPad: <b>Share</b>, then <b>Add to Home Screen</b>.</li><li>Firefox on a computer does not install web apps; the page still opens offline once it has loaded here.</li></ol></details>
+      <p class="state" id="off-state" role="status" aria-live="polite">Checking offline use…</p></div>
+    <div class="card"><span class="pill">Builds with each release</span><h3>Desktop app</h3><p>A clear, always-on-top frame over any app or the desktop itself: drawing programs, PDFs, photos, video. Installers for Windows, macOS and Linux come with each release; builds are unsigned until signing is set up.</p><div class="btns"><a class="btn" data-releases href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Windows</a><a class="btn" data-releases href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">macOS</a><a class="btn" data-releases href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Linux</a></div></div>
   </div>
   <p class="hint">An extension can't draw on browser settings and store pages, some built-in PDF viewers, or anything outside the browser. It says so when it can't start, and the desktop app covers those. Its magnifier works from a picture of the visible tab, taken only when you turn the magnifier on and never saved or sent.</p>
   <p class="hint">Browsers install extensions from their own stores. Until the listings are live, the download comes with short steps for loading it by hand.</p>
@@ -202,5 +218,6 @@
 <script src="js/magnifier.js"></script>
 <script src="js/reach.js"></script>
 <script src="js/demo.js"></script>
+<script src="js/install.js"></script>
 </body>
 </html>

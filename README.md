@@ -14,7 +14,7 @@ By Giacomo Aureo. Part of the Sacred Geometry pages with [Golden Section](https:
 - `tools/validate.mjs`: checks the page and fails on any outside request. It runs on every push and pull request.
 - `extension/`: the browser extension, one Manifest V3 folder for Chromium browsers (Chrome, Edge, Brave) and Firefox, running the same core files. It asks only for `activeTab` and `scripting`. Until the stores list it, install it by hand: see [extension/README.md](extension/README.md).
 - `desktop/`: the desktop overlay app for Windows, macOS and Linux, a transparent, always-on-top window that lets clicks through to the apps underneath except on the frame. It runs the same core files and makes no network requests. Installers come from the Releases page: see [desktop/README.md](desktop/README.md).
-- Planned: an offline web app, built from this repo and running the same core files.
+- An offline web app: the page installs from the browser and opens with no connection (service worker, `sw.js`), and measures screenshots or photos dropped in.
 
 ## Run it
 

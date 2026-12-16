@@ -1,0 +1,9 @@
+{
+  "extensionZip": "https://github.com/Sacred-Geometry/phi-checker/releases/latest/download/phi-checker-extension.zip",
+  "releases": "https://github.com/Sacred-Geometry/phi-checker/releases/latest",
+  "stores": {
+    "chrome": null,
+    "edge": null,
+    "firefox": null
+  }
+}

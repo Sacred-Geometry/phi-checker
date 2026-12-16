@@ -8,7 +8,7 @@ Browsers don't install extensions straight from a website. Until Phi Checker is 
 
 **Chrome, Edge, Brave and other Chromium browsers**
 
-1. Download the zip and unzip it into a folder you will keep (the browser loads it from there each time it starts).
+1. Download the zip from the [latest release](https://github.com/Sacred-Geometry/phi-checker/releases/latest) (or the Download button on the [Phi Checker page](https://sacred-geometry.github.io/phi-checker/#get)) and unzip it into a folder you will keep (the browser loads it from there each time it starts).
 2. Open the extensions page (`chrome://extensions`, `edge://extensions` or `brave://extensions`) and turn on **Developer mode**.
 3. Click **Load unpacked** and choose the unzipped folder.
 4. Pin Phi Checker to the toolbar if you like.

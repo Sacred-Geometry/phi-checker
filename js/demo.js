@@ -89,13 +89,53 @@ function drawScene(g) {
   for (let i = 0; i < 3; i++) { el("rect", { x: gx - i * gw * 0.018, y: colBot + i * s3, width: gw + i * gw * 0.036, height: s3, class: "st-stone" }, g); box(gx - i * gw * 0.018, colBot + i * s3, gw + i * gw * 0.036, s3, "step " + (i + 1)); }
 }
 
+// ---------- a dropped-in picture (S13) ----------
+// A screenshot or photo taken from a file, a drop or a paste stands in for the temple. It is read in this browser only, shown from a
+// local blob address, and never stored or sent; leaving the page lets it go. Its corners and edges are the snap targets.
+let pic = null;
+function drawPicture(g) {
+  cand = { points: [], segs: [], circles: [] };
+  el("image", { x: 0, y: 0, width: W, height: H, href: pic.url, preserveAspectRatio: "none" }, g);
+  M.boxTargets([{ x: 0, y: 0, width: W, height: H, label: "picture" }], cand);
+}
+function picStatus(t) { $("pic-s").textContent = t; }
+function setPicture(file) {
+  if (!file || !/^image\//.test(file.type)) { picStatus("That is not an image. Try a PNG, JPEG, WebP, GIF or SVG file."); return; }
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => {
+    if (pic) URL.revokeObjectURL(pic.url);
+    pic = { url, iw: im.naturalWidth || 1, ih: im.naturalHeight || 1, name: file.name || "pasted image" };
+    pts = []; mh = null; kc = null; shown = false; $("m-out").replaceChildren(); $("m-text").hidden = true;
+    $("pic-back").hidden = false; $("scene-t").textContent = "Your picture (" + pic.name + ") under a golden rectangle frame marked φ, 1 and Φ on each edge";
+    picStatus("Showing " + pic.name + ", " + pic.iw + " × " + pic.ih + " px. It stays in this browser. Measure it as the drawing.");
+    render(); counted();
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); picStatus("That file could not be read as an image."); };
+  im.src = url;
+}
+function clearPicture() {
+  if (!pic) return;
+  URL.revokeObjectURL(pic.url); pic = null; pts = []; mh = null; kc = null; shown = false; $("m-out").replaceChildren(); $("m-text").hidden = true;
+  $("pic-back").hidden = true; $("scene-t").textContent = SCENE_T; picStatus("Back on the temple front."); render(); counted();
+}
+const SCENE_T = $("scene-t").textContent;
+$("pic-file").addEventListener("change", (e) => { setPicture(e.target.files[0]); e.target.value = ""; });
+$("pic-back").addEventListener("click", clearPicture);
+stage.addEventListener("dragover", (e) => { if ([...(e.dataTransfer ? e.dataTransfer.types : [])].includes("Files")) { e.preventDefault(); stage.classList.add("drop"); } });
+stage.addEventListener("dragleave", () => stage.classList.remove("drop"));
+stage.addEventListener("drop", (e) => { stage.classList.remove("drop"); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) { e.preventDefault(); setPicture(f); } });
+document.addEventListener("paste", (e) => {
+  if (e.target && e.target.closest && e.target.closest("input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,[contenteditable]")) return;
+  const f = [...(e.clipboardData ? e.clipboardData.files : [])].find((x) => /^image\//.test(x.type)); if (f) { e.preventDefault(); setPicture(f); }
+});
+
 // the scene under the frame: temple, then measuring points
 function renderScene() {
-  W = Math.max(300, stage.clientWidth); H = Math.round(W / PHI);
+  W = Math.max(300, stage.clientWidth); H = pic ? Math.max(120, Math.round(W * pic.ih / pic.iw)) : Math.round(W / PHI);
   scene.setAttribute("viewBox", `0 0 ${W} ${H}`); scene.setAttribute("width", W); scene.setAttribute("height", H);
   world.replaceChildren();
   el("rect", { x: 0, y: 0, width: W, height: H, style: "fill:var(--sky)" }, world);
-  drawScene(el("g", {}, world));
+  if (pic) drawPicture(el("g", {}, world)); else drawScene(el("g", {}, world));
   // the points are kept as fractions of the drawing, so a resize keeps them on what they measured
   if (sized && (sized[0] !== W || sized[1] !== H)) { const kx = W / sized[0], ky = H / sized[1]; for (const p of pts) { p.x *= kx; p.y *= ky; } if (kc) kc = [kc[0] * kx, kc[1] * ky]; mh = null; }
   sized = [W, H];
