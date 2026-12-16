@@ -300,6 +300,26 @@ for (const [f, src] of Object.entries(text)) {
   }
 }
 
+// ---------- 6. the magnifier's list and where an extension can't draw ----------
+// js/reach.js runs bare (no page): each address that an extension can't draw on must say so, with a reason and a way on;
+// ordinary web pages must pass. js/magnifier.js must offer exactly the zoom list the brief names.
+{
+  const rctx = vm.createContext({ URL }); try { vm.runInContext(text['js/reach.js'] || '', rctx, { filename: 'js/reach.js' }); } catch (e) { bad(`js/reach.js does not run without a page: ${e.message}`); }
+  const R = rctx.PhiReach;
+  if (!R) bad('js/reach.js must set globalThis.PhiReach.');
+  else {
+    const no = ['chrome://settings', 'about:blank', 'edge://extensions', 'view-source:https://example.com/', 'chrome-extension://abc/page.html', 'moz-extension://abc/page.html',
+      'https://chrome.google.com/webstore/detail/x', 'https://chromewebstore.google.com/detail/x', 'https://addons.mozilla.org/en-US/firefox/addon/x/', 'file:///home/a/b.html', 'https://example.com/paper.PDF', 'data:text/html,hi', 'not an address'];
+    const yes = ['https://example.com/', 'http://localhost:8080/a/b.html', 'https://chrome.google.com/other', 'https://example.com/pdf-guide', 'https://sacred-geometry.github.io/phi-checker/'];
+    for (const u of no) { const r = R.cantDraw(u); if (!r || !r.message || !r.reason || !r.fix) bad(`js/reach.js: cantDraw("${u}") should say an extension can't draw there, with a message.`); else if (!/desktop/i.test(r.message)) bad(`js/reach.js: the message for "${u}" must point to the desktop app.`); }
+    for (const u of yes) if (R.cantDraw(u) !== null) bad(`js/reach.js: cantDraw("${u}") should allow it.`);
+    if (!R.LIST.length || R.LIST.some((r) => !r.name || !r.why)) bad('js/reach.js: LIST needs a name and a reason for each rule.');
+    if (!quiet) console.log(`reach: ${no.length} blocked addresses and ${yes.length} open ones checked`);
+  }
+  const mg = text['js/magnifier.js'] || '', zl = /const ZOOMS = Object\.freeze\(\[([^\]]*)\]\)/.exec(mg);
+  if (!zl || zl[1].replace(/\s/g, '') !== '2,3,5,8,10,13') bad('js/magnifier.js: ZOOMS must be 2, 3, 5, 8, 10, 13.');
+}
+
 // ---------- required files ----------
 for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md', 'js/phi-core.js', 'js/golden.js', 'js/overlay.js', 'js/measure.js']) {
   try { await stat(join(root, f)); } catch { bad(`${f} is missing.`); }
