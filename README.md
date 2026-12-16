@@ -4,7 +4,7 @@ An overlay that measures anything on screen in powers of the golden ratio, for d
 
 Live: https://sacred-geometry.github.io/phi-checker/ (GitHub Pages, `main`, root).
 
-Free, no signup, no ads, no tracking and no third-party calls: no analytics, no CDN fonts or scripts. Nothing the tool sees leaves your device. The one outside download is on Windows, where the desktop installer (not the app) fetches Microsoft's WebView2 runtime once from Microsoft if the system lacks it (decision D9).
+Free, no signup, no ads, no tracking and no third-party calls: no analytics, no CDN fonts or scripts. Nothing the tool sees leaves your device. The one outside download is on Windows, where the desktop installer (not the app) fetches Microsoft's WebView2 runtime once from Microsoft if the system lacks it.
 
 By Giacomo Aureo. Part of the Sacred Geometry pages with [Golden Section](https://github.com/Sacred-Geometry/golden-section), [Golden Angle](https://github.com/Sacred-Geometry/golden-angle), [Nine Square](https://github.com/Sacred-Geometry/nine-square), [Forms](https://github.com/Sacred-Geometry/forms) and the [Yin Yang Generator](https://github.com/Sacred-Geometry/YinYangGenerator).
 
@@ -16,7 +16,7 @@ Phi Checker 1.0 is the first release ([changes](CHANGELOG.md)): the demo page (o
 
 ## Download
 
-Version 1.0 is being prepared: until its release is published, the release page is empty and the download links below lead nowhere yet. The demo page works today.
+Version 1.0 is released and published.
 
 - **Demo page:** [sacred-geometry.github.io/phi-checker](https://sacred-geometry.github.io/phi-checker/). Install it from the browser's menu to use it offline.
 - **Browser extension:** [the zip from the latest release](https://github.com/Sacred-Geometry/phi-checker/releases/latest/download/phi-checker-extension.zip). Unzip it, open `chrome://extensions` (or `edge://extensions`, `brave://extensions`), turn on Developer mode, and choose Load unpacked. Firefox: open `about:debugging`, choose This Firefox, and Load Temporary Add-on (pick the `manifest.json` in the folder). Store listings are on the way; the zip works until then.
