@@ -1,23 +1,22 @@
 # Handoff · Phi Checker (Stage 2)
 
-Updated Dec 16, 2026, at the end of S20 ([PR #15](https://github.com/Sacred-Geometry/phi-checker/pull/15), a draft into `stage2` for the owner to merge).
+Updated Dec 16, 2026, at the end of S13 ([PR #16](https://github.com/Sacred-Geometry/phi-checker/pull/16), a draft into `stage2` for the owner to merge).
 
 ## State
-The demo page runs the shared core files in `js/` (APIs in `CONTRIBUTING.md`): frame, powers of φ, opacity, marks, strips with symbol menus, measuring (points and angle), golden figures, the magnifier and the tolerance note. `extension/` (S12) is the Manifest V3 extension for Chromium browsers and Firefox.
-- **Desktop app (S20):** `desktop/` is a Tauri 2 app: a transparent, always-on-top window over the monitor under the cursor, running byte-for-byte copies of the core in `desktop/app/js/`.
-  - Clicks pass through except on the frame, its toolbar and menus, and the panel. The shell sends the cursor's place; the page answers with `pass`.
-  - Alt+Shift+G and a tray icon show and hide it. Measuring snaps to the frame only.
-  - The magnifier reads the monitor only on demand (`capture`). macOS asks for Screen Recording first.
-  - No network, no updater.
-- **Release builds:** `.github/workflows/desktop.yml` builds installers on each `v*` tag into a draft release, with `SHA256SUMS.txt`. It signs only when the signing secrets are set (I4); `desktop/README.md` says how to open unsigned builds. Pull requests that touch `desktop/` or `js/` get a Linux compile check.
-- **Tools:** `sync-extension.mjs` fills both copies. `validate.mjs` check 8 covers the desktop: CSP, capabilities, the `DESKTOP_CRATES` allowlist and outside addresses.
+The demo page runs the shared core files in `js/` (APIs in `CONTRIBUTING.md`): frame, powers of φ, opacity, marks, strips with symbol menus, measuring, golden figures, the magnifier and the tolerance note. `extension/` (S12) is the Manifest V3 extension; `desktop/` (S20) is the Tauri overlay app.
+
+## This session (S13)
+- **Offline web app:** `sw.js` (stale while revalidate, own origin only), `manifest.webmanifest`, `icons/`, `js/install.js` (registers the worker, install prompt, offline status). Bump `CACHE` in `sw.js` when a listed file changes.
+- **Pictures:** drop, paste or choose an image; it replaces the temple, snaps at its corners and edges, works with the magnifier, never stored or sent.
+- **Install buttons (D5):** extension zip with load-unpacked steps; store buttons appear from `data/install.json` when a store address is set (all `null`); desktop buttons link to the latest release.
+- **Release:** `.github/workflows/extension-release.yml` zips `extension/` on each `v*` tag (tag must match the manifest version) onto the draft release.
+- **Validator check 9:** the service worker list must cover every file the page loads; manifest and install data; local files named in extension pages (I50).
 
 ## Known problems
-- **Not tried on real Windows or macOS,** on Wayland or on HiDPI. The tag workflow has not run yet.
-- **Linux builds:** they are made on Ubuntu 24.04, so the AppImage needs a recent glibc.
-- **Magnifier picture:** it refreshes only on turn-on, R, focus and show, and each picture hides the frame for a moment.
-- **Escape in a frame menu:** after a switch is toggled, it doesn't always close the menu (shared overlay).
-- **From earlier steps:** no real Firefox, trackpad (I45) or phone test; flicker on extension recapture; no N/Shift+N in the extension; the demo's first measuring click is lost.
+- The zip link 404s until the first release is published (the tag workflows have not run yet).
+- Not tried on a real phone, real Safari or Firefox; the install prompt was not seen in a real browser (headless only).
+- No "update available" notice when a new service worker takes over.
+- From earlier steps: Windows/macOS/Wayland desktop untested, escape in a frame menu, no real Firefox or trackpad test.
 
 ## Next
-S13 Offline use and the Download and Install buttons (Sonnet · medium): the extension's install wording (I2), and links to the desktop release.
+S14 Privacy page and outside audit (Sonnet · medium). Run the NVIDIA and OpenRouter audits there (milestone); none was run in S13.
