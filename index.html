@@ -12,6 +12,11 @@
 <meta property="og:title" content="Phi Checker: golden calipers for any screen">
 <meta property="og:description" content="A golden frame you lay over a drawing, photo or page, marked in powers of the golden ratio.">
 <meta property="og:url" content="https://sacred-geometry.github.io/phi-checker/">
+<meta property="og:image" content="https://sacred-geometry.github.io/phi-checker/og-image.png">
+<meta property="og:image:width" content="2400">
+<meta property="og:image:height" content="1260">
+<meta property="og:image:alt" content="A golden rectangle frame marked Φ and φ on its edges, with the words Phi Checker">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/phi-checker.css">
 <link rel="manifest" href="manifest.webmanifest">
@@ -182,7 +187,7 @@
     <div class="card"><span class="pill ok">Works offline</span><h3>Offline app</h3><p>Install this page as an app and measure screenshots or photos you drop in, with no connection at all. Nothing you open is sent anywhere.</p><div class="btns"><button type="button" class="btn primary" id="pwa-install">Install the app</button></div>
       <details class="steps" id="pwa-how"><summary>If there is no install prompt</summary><ol><li>Chrome, Edge, Brave: the install icon in the address bar, or the menu, then <b>Install Phi Checker</b>.</li><li>Safari on iPhone and iPad: <b>Share</b>, then <b>Add to Home Screen</b>.</li><li>Firefox on a computer does not install web apps; the page still opens offline once it has loaded here.</li></ol></details>
       <p class="state" id="off-state" role="status" aria-live="polite">Checking offline use…</p></div>
-    <div class="card"><span class="pill">Builds with each release</span><h3>Desktop app</h3><p>A clear, always-on-top frame over any app or the desktop itself: drawing programs, PDFs, photos, video. Installers for Windows, macOS and Linux come with each release; builds are unsigned until signing is set up.</p><div class="btns"><a class="btn" data-releases href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Windows</a><a class="btn" data-releases href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">macOS</a><a class="btn" data-releases href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Linux</a></div></div>
+    <div class="card"><span class="pill">Builds with each release</span><h3>Desktop app</h3><p>A clear, always-on-top frame over any app or the desktop itself: drawing programs, PDFs, photos, video. Installers for Windows, macOS and Linux come with each release; builds are unsigned until signing is set up.</p><div class="btns"><a class="btn" data-desktop="windows" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Windows installer</a><a class="btn" data-desktop="macos" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">macOS disk image</a><a class="btn" data-desktop="linux" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Linux AppImage</a></div><p class="hint">Each button downloads that system's file from the latest release; check it against SHA256SUMS.txt there. Builds are unsigned until signing is set up: the README says how to open them.</p></div>
   </div>
   <p class="hint">An extension can't draw on browser settings and store pages, some built-in PDF viewers, or anything outside the browser. It says so when it can't start, and the desktop app covers those. Its magnifier works from a picture of the visible tab, taken only when you turn the magnifier on and never saved or sent.</p>
   <p class="hint">Browsers install extensions from their own stores. Until the listings are live, the download comes with short steps for loading it by hand.</p>

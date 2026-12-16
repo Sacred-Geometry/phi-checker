@@ -114,7 +114,18 @@ jobs:
         shell: bash
         run: |
           mkdir -p out
-          find desktop/src-tauri/target -path '*/release/bundle/*' -type f \( -name '*.msi' -o -name '*-setup.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec cp {} out/ \;
+          # Stable names, so the page's per-system links (data/install.json) never change with the version (I63)
+          find desktop/src-tauri/target -path '*/release/bundle/*' -type f \( -name '*.msi' -o -name '*-setup.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -print0 | while IFS= read -r -d '' f; do
+            case "$f" in
+              *.msi) n=phi-checker-windows.msi ;;
+              *-setup.exe) n=phi-checker-windows-setup.exe ;;
+              *.dmg) n=phi-checker-macos.dmg ;;
+              *.AppImage) n=phi-checker-linux.AppImage ;;
+              *.deb) n=phi-checker-linux.deb ;;
+              *.rpm) n=phi-checker-linux.rpm ;;
+            esac
+            cp "$f" "out/$n"
+          done
           cd out
           if command -v sha256sum >/dev/null; then sha256sum -- * > "SHA256SUMS-${{ matrix.name }}.txt"; else shasum -a 256 -- * > "SHA256SUMS-${{ matrix.name }}.txt"; fi
           ls -la

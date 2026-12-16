@@ -23,6 +23,8 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 const MAIN: &str = "main";
 /// Shown in the tray menu and the page; Alt+Shift+G ("golden"), apart from the extension's Alt+Shift+P so both can run.
 const SHORTCUT_TEXT: &str = "Alt+Shift+G";
+/// The privacy page (I68). The app never fetches it: the tray item hands the address to the system to open in the browser.
+const PRIVACY: &str = "https://sacred-geometry.github.io/phi-checker/privacy.html";
 
 /// What the window does with the cursor: pass its clicks through (true) or take them.
 struct Pass(AtomicBool);
@@ -87,14 +89,16 @@ fn main() {
 /// The tray (menu bar) icon: show or hide the frame, and quit.
 fn tray(app: &AppHandle) -> tauri::Result<()> {
     let toggle_item = MenuItem::with_id(app, "toggle", format!("Show or hide the frame ({SHORTCUT_TEXT})"), true, None::<&str>)?;
+    let privacy = MenuItem::with_id(app, "privacy", "Privacy: what Phi Checker does with your screen", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Phi Checker", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&toggle_item, &PredefinedMenuItem::separator(app)?, &quit])?;
+    let menu = Menu::with_items(app, &[&toggle_item, &privacy, &PredefinedMenuItem::separator(app)?, &quit])?;
     let mut b = TrayIconBuilder::with_id("phi")
         .tooltip("Phi Checker · Golden Calipers")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id().as_ref() {
             "toggle" => toggle(app),
+            "privacy" => open_privacy(),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -108,6 +112,19 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     }
     b.build(app)?;
     Ok(())
+}
+
+/// Open the privacy page in the system's browser; the app itself makes no request.
+fn open_privacy() {
+    #[cfg(target_os = "windows")]
+    let opened = std::process::Command::new("cmd").args(["/C", "start", "", PRIVACY]).spawn();
+    #[cfg(target_os = "macos")]
+    let opened = std::process::Command::new("open").arg(PRIVACY).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let opened = std::process::Command::new("xdg-open").arg(PRIVACY).spawn();
+    if let Err(e) = opened {
+        eprintln!("Phi Checker: could not open {PRIVACY} ({e}); the address is in the README.");
+    }
 }
 
 /// Show the overlay on the monitor under the cursor, or hide it.

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phi Checker share card (2400 × 1260)</title>
+<!-- Source of og-image.png. Render it at 2400 × 1260 with deviceScaleFactor 1 (see CONTRIBUTING.md). No outside calls: system fonts only. -->
+<style>
+  html, body { margin: 0; padding: 0; }
+  body { width: 2400px; height: 1260px; overflow: hidden; background: #f6f1e4; color: #2a2620;
+         font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; }
+  .frame { position: absolute; inset: 0; }
+  h1 { position: absolute; left: 150px; top: 190px; margin: 0; font-weight: 400; font-size: 190px; letter-spacing: -2px; line-height: 1; }
+  .lede { position: absolute; left: 156px; top: 430px; width: 940px; margin: 0; font-size: 50px; line-height: 1.35; color: #5a5245; }
+  .facts { position: absolute; left: 156px; top: 700px; margin: 0; padding: 0; list-style: none; font-size: 38px; line-height: 1.7; color: #3a342b; }
+  .facts li::before { content: "◦"; color: #9a7b2f; margin-right: 22px; }
+  .foot { position: absolute; left: 156px; bottom: 120px; font-size: 34px; color: #6b6356; }
+  .foot b { font-weight: 400; color: #2a2620; }
+  .stamp { position: absolute; right: 120px; top: 110px; font-size: 34px; color: #6b6356; text-align: right; }
+  svg text { font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; fill: #2a2620; }
+</style>
+</head>
+<body>
+<svg class="frame" viewBox="0 0 2400 1260" width="2400" height="1260" aria-hidden="true">
+  <!-- the golden rectangle: height 720, width 720 × Φ = 1164.96; the square on the left, the golden rectangle on the right -->
+  <g fill="none" stroke="#2a2620" stroke-width="2.5">
+    <rect x="1200" y="200" width="1164.96" height="720"/>
+    <rect x="1200" y="200" width="720" height="720" stroke-opacity="0.35" stroke-dasharray="6 10"/>
+  </g>
+  <line x1="1920" y1="200" x2="1920" y2="920" stroke="#9a7b2f" stroke-width="3"/>
+  <!-- the marks on the bottom and left edges; the guide runs on from the 1 mark, perpendicular to the edge -->
+  <g stroke="#9a7b2f" stroke-width="3">
+    <line x1="1200" y1="920" x2="1200" y2="950"/>
+    <line x1="1920" y1="920" x2="1920" y2="950"/>
+    <line x1="2364.96" y1="920" x2="2364.96" y2="950"/>
+    <line x1="1170" y1="200" x2="1200" y2="200"/>
+    <line x1="1170" y1="920" x2="1200" y2="920"/>
+  </g>
+  <line x1="1920" y1="200" x2="1920" y2="110" stroke="#9a7b2f" stroke-width="2" stroke-dasharray="2 8"/>
+  <g font-size="44" text-anchor="middle">
+    <text x="1560" y="1000">φ</text>
+    <text x="2142" y="1000" fill="#9a7b2f">Φ</text>
+    <text x="1920" y="1000" font-size="30" fill="#6b6356">1</text>
+  </g>
+  <text x="1150" y="940" font-size="44" text-anchor="end" fill="#9a7b2f">φ</text>
+  <text x="1150" y="220" font-size="44" text-anchor="end" fill="#9a7b2f">Φ</text>
+</svg>
+
+<h1>Phi Checker</h1>
+<p class="lede">Golden calipers for any screen: a golden frame to lay over a drawing, a photo or a web page, marked in powers of Φ.</p>
+<ul class="facts">
+  <li>Free, with no signup, no ads and no tracking</li>
+  <li>A demo page, a browser extension and a desktop overlay</li>
+  <li>Nothing the tool sees leaves the browser</li>
+</ul>
+<div class="foot"><b>sacred-geometry.github.io/phi-checker</b></div>
+<div class="stamp">Φ = 1.618…<br>φ = 0.618…</div>
+</body>
+</html>
