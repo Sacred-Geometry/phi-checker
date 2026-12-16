@@ -11,6 +11,8 @@
 //   6. The magnifier's zoom list, and where an extension can't draw (js/reach.js).
 //   7. The extension (extension/): permissions activeTab and scripting only, no host permissions, a strict CSP, no remote code,
 //      no outside address in its scripts, every file it names present, and the shared core files the same as js/, byte for byte.
+//   9. Offline use: sw.js lists every file the page loads, the web app manifest and install data are sound, and the pages of the
+//      extension name only files that exist (I50).
 //   8. The desktop app (desktop/): the same core files as js/, byte for byte; a strict CSP with IPC as its only connection;
 //      no updater, no remote pages, no plugin beyond the global shortcut; only the Rust crates listed in DESKTOP_CRATES.
 //
@@ -27,8 +29,8 @@ const quiet = process.argv.includes('--quiet');
 const problems = [];
 const bad = (m) => problems.push(m);
 
-// Files that may call fetch() for files of this same site (none yet; S13 adds the service worker's).
-const LOCAL_FETCH_OK = new Set([]);
+// Files that may call fetch() for files of this same site: the service worker (which also refuses other origins, checked in 9) and the install buttons.
+const LOCAL_FETCH_OK = new Set(['sw.js', 'js/install.js']);
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'target', 'gen', 'dist']);
 const TEXT = new Set(['.html', '.css', '.js', '.mjs', '.json', '.svg', '.webmanifest', '.rs', '.toml', '.yml']);
 
@@ -480,8 +482,61 @@ const DESKTOP_CRATES = new Set(['tauri', 'tauri-build', 'tauri-plugin-global-sho
   if (!quiet && c) console.log(`desktop: CSP with IPC only, no updater, crates ${[...DESKTOP_CRATES].join(', ')}; ${DESKTOP.length} shared files match js/`);
 }
 
+// ---------- 9. offline use, the install buttons and the pages of the extension ----------
+{
+  const exists = async (f) => { try { await stat(join(root, f)); return true; } catch { return false; } };
+  const local = (u) => u && !isOutside(u) && !/^(?:data:|blob:|mailto:|javascript:|#)/i.test(u.trim());
+  // I50: every local file an extension page names (script, style, image, icon) must be in the extension folder
+  for (const [f, src] of Object.entries(text)) {
+    if (!f.startsWith('extension/') || !f.endsWith('.html')) continue;
+    for (const m of src.matchAll(/<(?:link|script|img|source)\b[^>]*?\b(?:href|src)\s*=\s*["']([^"'#?]+)/gi)) {
+      if (!local(m[1])) continue;
+      const target = m[1].startsWith('/') ? 'extension' + m[1] : join(dirname(f), m[1]).split('\\').join('/');
+      if (!(await exists(target))) bad(`${f} names ${m[1]}, which does not exist in the extension folder.`);
+      if (m[1].startsWith('..') || target.startsWith('..')) bad(`${f} names ${m[1]}, outside the extension folder; the zip would not carry it.`);
+    }
+  }
+  // the web app manifest
+  let wm = null;
+  try { wm = JSON.parse(text['manifest.webmanifest'] || ''); } catch (e) { bad(`manifest.webmanifest does not parse: ${e.message}`); }
+  if (wm) {
+    for (const k of ['name', 'short_name', 'start_url', 'display', 'icons']) if (!wm[k]) bad(`manifest.webmanifest: "${k}" is missing.`);
+    if (!(wm.icons || []).some((i) => /192x192/.test(i.sizes)) || !(wm.icons || []).some((i) => /512x512/.test(i.sizes))) bad('manifest.webmanifest: icons of 192x192 and 512x512 are needed to install.');
+    for (const i of wm.icons || []) if (!local(i.src) || !(await exists(i.src))) bad(`manifest.webmanifest: icon ${i.src} is missing or not local.`);
+    if (!local(wm.start_url)) bad('manifest.webmanifest: start_url must be local.');
+  }
+  // the service worker keeps this site's own files and refuses any other origin; its list must name every file the page loads
+  const sw = text['sw.js'] || '';
+  if (!sw) bad('sw.js is missing.');
+  else {
+    const list = /const FILES = \[([\s\S]*?)\];/.exec(sw);
+    const named = list ? [...list[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : [];
+    if (!list) bad('sw.js: the FILES list is missing.');
+    for (const f of named) { const t = f === './' ? 'index.html' : f; if (!(await exists(t))) bad(`sw.js keeps ${f}, which does not exist.`); }
+    if (!/u\.origin\s*!==\s*self\.location\.origin/.test(sw)) bad('sw.js: must return early for any request to another origin.');
+    if (/https?:\/\//.test(sw.replace(/\/\/.*$/gm, ''))) bad('sw.js: names an outside address.');
+    const need = new Set(['index.html', 'manifest.webmanifest', 'data/install.json']);
+    for (const m of (page || '').matchAll(/<(?:link|script|img)\b[^>]*?\b(?:href|src)\s*=\s*"([^"#?]+)"/g)) if (local(m[1]) && !/^(?:https?:)/.test(m[1])) need.add(m[1]);
+    for (const i of (wm && wm.icons) || []) need.add(i.src);
+    for (const f of need) if (!named.includes(f)) bad(`sw.js: ${f} is loaded by the page or its manifest but is not in FILES, so it would be missing offline.`);
+  }
+  // the install data: store links only on https, and the zip must come from this project's own releases
+  let inst = null;
+  try { inst = JSON.parse(text['data/install.json'] || ''); } catch (e) { bad(`data/install.json does not parse: ${e.message}`); }
+  if (inst) {
+    const own = /^https:\/\/github\.com\/Sacred-Geometry\/phi-checker\/releases\//;
+    if (!own.test(inst.extensionZip || '')) bad('data/install.json: extensionZip must be on this repo\'s releases page.');
+    if (!own.test(inst.releases || '')) bad('data/install.json: releases must be on this repo\'s releases page.');
+    for (const [k, v] of Object.entries(inst.stores || {})) if (v !== null && !/^https:\/\//.test(v)) bad(`data/install.json: store "${k}" must be null or an https address.`);
+  }
+  // the page's install buttons exist, and the release workflow zips the extension
+  for (const id of ['ext-zip', 'ext-stores', 'pwa-install', 'off-state', 'pwa-how', 'pic-file', 'pic-back']) if (!(page || '').includes(`id="${id}"`)) bad(`index.html: #${id} is missing.`);
+  if (!/pack-extension\.mjs/.test(text['.github/workflows/extension-release.yml'] || '')) bad('.github/workflows/extension-release.yml must run tools/pack-extension.mjs.');
+  if (!quiet) console.log('offline: service worker list, web app manifest, install data and extension pages checked');
+}
+
 // ---------- required files ----------
-for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md', 'js/phi-core.js', 'js/golden.js', 'js/overlay.js', 'js/measure.js', 'extension/manifest.json', 'extension/README.md', 'tools/sync-extension.mjs', 'tools/pack-extension.mjs', 'desktop/README.md', 'desktop/src-tauri/tauri.conf.json', '.github/workflows/desktop.yml']) {
+for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md', 'js/phi-core.js', 'js/golden.js', 'js/overlay.js', 'js/measure.js', 'extension/manifest.json', 'extension/README.md', 'tools/sync-extension.mjs', 'tools/pack-extension.mjs', 'desktop/README.md', 'desktop/src-tauri/tauri.conf.json', '.github/workflows/desktop.yml', '.github/workflows/extension-release.yml', 'sw.js', 'manifest.webmanifest', 'data/install.json', 'js/install.js']) {
   try { await stat(join(root, f)); } catch { bad(`${f} is missing.`); }
 }
 

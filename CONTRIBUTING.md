@@ -53,6 +53,8 @@ The page loads seven classic scripts, in this order. The extension loads the fir
 
 ## Data formats
 
+**`data/install.json` (S13).** The Get it section's links. `extensionZip`: the address of the extension zip, always `https://github.com/Sacred-Geometry/phi-checker/releases/latest/download/phi-checker-extension.zip` (the release workflow attaches that fixed name). `releases`: the latest release page, where the desktop installers are. `stores`: `chrome`, `edge`, `firefox`, each `null` until the listing is live, then its https address; a store button appears on the page for each address set. The validator checks the shape.
+
 The page has no data files yet. The exact powers of Φ are not stored: `js/phi-core.js` works them out exactly, in BigInt, for any n, and the validator checks them against its own BigInt recomputation. The feature list and the page text will move to `data/*.json` later, and each format will be documented here when its file is added.
 
 The one stored format today is the demo's own state, kept in the browser's `localStorage` only under the key `phiChecker.state`, as JSON: the overlay's keys `x`, `y`, `w`, `h` (the frame's position and size as fractions of the stage; `h` is 0 while the frame is golden; a frame keeps 24 px inside the stage; a strip and its toolbar stay wholly inside it), `unit` (the power of Φ the 1 mark sits at, −6 to 6), `shape` (`frame`, `h` or `v`), `op` (opacity of the fill and the labels, 0 to 100; the lines are never faded), `ext`, `more`, `free`, `circles`, `tri`, `spiral`, `pent`, `gangle` (switches for the golden figures, which are drawn on the golden field: the golden frame itself; the largest golden rectangle inside a freed frame; or, for a strip, a golden cell as long as the strip on the side of its measured edge with more room; a dashed outline and a caption name the field when it is not the frame), `rout` (rings outward by Φ, 0 to 5), `rin` (rings inward by φ, 0 to 6), `tkind` (`tri` or `gnomon`, the outer shape), `tdepth` (nested cuts, 1 to 8), `skind` (`arcs`, `log` or `both`), `mirror` (the spiral turns counterclockwise), `pkind` (`both`, `pentagon` or `star`), `pdepth` (nested pentagons, 1 to 4), `glab` (label the angles and ratios on the figures), `zoom` (2, 3, 5, 8, 10 or 13), `at` (`on` or `off`, where the loupe sits) and `guides` (the golden angle at each corner of a measured chain). Measured points are not stored. It never leaves the browser.
@@ -62,6 +64,13 @@ The demo page also keeps, in the same object: `gangle`, `grot`, `gat`, `gkind`, 
 The desktop app keeps its settings in its own web view storage (`localStorage`, key `phiChecker.desktop`) on that computer: the overlay's keys as above, with `zoom`, `at`, `mode`, `guides` and `refs`. Measured points and screen pictures are never stored.
 
 The extension's options are kept in the extension's own IndexedDB (database `phiChecker`, store `prefs`), never synced or sent. Key `defaults`: `shape` (`frame`, `h` or `v`), `op` (0 to 100), `ext`, `more` (booleans), `theme` (`auto`, `light` or `dark`), `zoom` (2, 3, 5, 8, 10 or 13), `at` (`on` or `off`), `mode` (`points` or `angle`), `guides`, `refs` and `remember` (booleans); unknown keys and bad values fall back to `PhiPrefs.DEFAULTS` in `extension/prefs.js`. Key `last`, kept only while `remember` is on: the overlay's state as above, with `zoom`, `at`, `mode`, `guides` and `refs`.
+
+## Offline use and releases (S13)
+
+- `sw.js` is the service worker: it keeps the files in its `FILES` list (bump `CACHE` when any of them changes) and answers this site's own requests from them, refreshing in the background; it never touches another origin. `manifest.webmanifest` and `icons/` make the page installable. A new script, stylesheet or image the page loads must be added to `FILES`, or the validator fails.
+- `js/install.js` (page only) registers the worker, handles the browser's install prompt and reads `data/install.json`.
+- A dropped-in, pasted or chosen image replaces the temple in the demo (`pic` in `js/demo.js`). It is read through a local blob address and never stored or sent.
+- Tag `v<extension version>` (it must match `extension/manifest.json`): `.github/workflows/extension-release.yml` zips `extension/` and attaches `phi-checker-extension.zip`, the versioned zip and a checksum file to the draft release, next to the desktop installers.
 
 ## Uploading a zip
 
