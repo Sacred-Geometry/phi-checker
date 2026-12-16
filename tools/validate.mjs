@@ -90,6 +90,11 @@ else {
   if (!/name="viewport"/.test(page)) bad('index.html: viewport meta is missing.');
   if (!/By Giacomo Aureo/.test(page)) bad('index.html: the footer byline "By Giacomo Aureo" is missing.');
   if (!/21st letter of the Greek alphabet/.test(page)) bad('index.html: the Φ and φ box must open by saying phi is the 21st letter of the Greek alphabet.');
+  // S11: the tolerance note. The screen check link must be on the page and in the Size and screen box; the zoom wording must name browser zoom.
+  const SCREEN = 'https://sacred-geometry.github.io/YinYangGenerator/';
+  if (!page.includes(SCREEN)) bad('index.html: the Yin Yang Generator screen check link is missing.');
+  if (!(text['js/overlay.js'] || '').includes(SCREEN)) bad('js/overlay.js: the Size and screen box must link the Yin Yang Generator screen check.');
+  if (!/[Bb]rowser zoom/.test(text['js/demo.js'] || '') || !/[Bb]rowser zoom/.test(text['js/overlay.js'] || '')) bad('js/demo.js, js/overlay.js: the zoom note must name browser zoom.');
   for (const [f, src] of Object.entries(text)) {
     if (!f.startsWith('js/')) continue;
     for (const m of src.matchAll(/getElementById\(\s*["']([^"']+)["']|querySelector(?:All)?\(\s*["']#([\w-]+)["']/g)) if (!seen.has(m[1] || m[2])) bad(`${f}: ${m[0]} has no element in index.html.`);

@@ -10,12 +10,12 @@
   const ZOOMS = Object.freeze([2, 3, 5, 8, 10, 13]);
   const AT = Object.freeze(["on", "off"]);
   const NS = "http://www.w3.org/2000/svg";
-  const SR = "position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0";
+  const SR = "position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0";
 
   const mk = (tag, a, parent) => { const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (parent) parent.appendChild(n); return n; };
   const nearestZoom = (z) => ZOOMS.reduce((b, v) => (Math.abs(v - z) < Math.abs(b - z) ? v : b), ZOOMS[0]);
   // where the pointer is a typing place: the + and − keys belong to it
-  const typing = (t) => !!(t && t.closest && (t.closest("input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select,[contenteditable=''],[contenteditable=true]")));
+  const typing = (t) => !!(t && t.closest && (t.closest("input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select,[contenteditable]:not([contenteditable=false])")));
 
   // ---------- sources ----------
   // A drawing in an SVG `scene` whose user units run 0..W by 0..H. `overlay()` returns a node to lay over it (the frame's copy) or null.

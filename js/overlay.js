@@ -612,7 +612,7 @@
         { t: "note", text: "Slide the blue 1 along the top or left edge and the labels step along … φ², φ, 1, Φ, Φ², Φ³ … With the frame or the 1 focused, [ and ] step it." } ] },
       { id: "size", name: "Size and screen", sym: "φ", items: [
         { t: "read", lines: readLines },
-        { t: "note", text: "A CSS pixel is not a fixed length: browser zoom and the screen change it. Ratios between marks do not." },
+        { t: "note", text: "A CSS pixel is not a fixed length. Browser zoom and the screen's pixel density change it; the device pixels per CSS pixel above is what this window sees. Ratios between marks do not change." },
         { t: "chips", label: "Shape", opts: [["frame", "Golden rectangle"], ["h", "Horizontal strip"], ["v", "Vertical strip"]], get: () => S.shape, set: (v) => set({ shape: v }) },
         { t: "switch", label: "Free corners (Shift does the same)", when: () => S.shape === "frame", get: () => S.free, set: (v) => set({ free: v }) },
         { t: "link", text: "Check your screen's tolerance (Yin Yang Generator)", href: SCREEN_CHECK } ] },
