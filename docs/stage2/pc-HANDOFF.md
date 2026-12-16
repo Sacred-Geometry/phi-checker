@@ -17,11 +17,7 @@ The demo page runs the shared core files in `js/` (APIs in `CONTRIBUTING.md`): f
 - **Linux builds:** they are made on Ubuntu 24.04, so the AppImage needs a recent glibc.
 - **Magnifier picture:** it refreshes only on turn-on, R, focus and show, and each picture hides the frame for a moment.
 - **Escape in a frame menu:** after a switch is toggled, it doesn't always close the menu (shared overlay).
-- **From earlier steps:**
-  - No real Firefox, trackpad (I45) or phone test.
-  - Flicker on extension recapture.
-  - No N/Shift+N in the extension.
-  - The demo's first measuring click is lost.
+- **From earlier steps:** no real Firefox, trackpad (I45) or phone test; flicker on extension recapture; no N/Shift+N in the extension; the demo's first measuring click is lost.
 
 ## Next
 S13 Offline use and the Download and Install buttons (Sonnet · medium): the extension's install wording (I2), and links to the desktop release.
