@@ -65,8 +65,9 @@
       </div>
       <div class="menu" id="m-look" hidden>
         <h3>Opacity and marks</h3>
-        <label for="o-op">Fill</label>
-        <label><input type="range" id="o-op" min="0" max="60" value="16" aria-label="Fill opacity"></label>
+        <label for="o-op">Opacity of fill and labels</label>
+        <label><input type="range" id="o-op" min="0" max="100" value="60" aria-valuetext="60 percent"> <output id="o-op-v" for="o-op">60%</output></label>
+        <p class="hint">Lines stay crisp. At 0 the fill is clear and the labels stay faintly visible.</p>
         <label><input type="checkbox" id="o-ext"> Extend phi marks</label>
         <label><input type="checkbox" id="o-free"> Free corners (Shift does the same)</label>
       </div>

@@ -17,7 +17,7 @@
   const { PHI, phi } = C;
   const NS = "http://www.w3.org/2000/svg";
 
-  const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 16, ext: false, more: false, free: false, circles: false, tri: false, spiral: false });
+  const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 60, ext: false, more: false, free: false, circles: false, tri: false, spiral: false });
   const UNIT_MIN = -6, UNIT_MAX = 6;     // where the 1 mark may sit, as a power of Φ
   const KEEP = 24;                        // px of the frame that always stay inside the container
   const MINMARK = 6;                      // px: the nearest a mark may lie to the start of its edge
@@ -37,6 +37,8 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
 .ov:focus-visible .ov-edge{stroke:var(--pc-focus);stroke-width:2.5}
 .ov-tick{stroke:var(--pc-gold2);stroke-width:1}
 .ov-tick.one{stroke:var(--pc-one);stroke-width:2}
+.ov-labs{pointer-events:none}
+.ov-lead{stroke:var(--pc-one);stroke-width:1}
 .ov-lab{font:600 13px var(--pc-serif);fill:var(--pc-gold2);paint-order:stroke;stroke:var(--pc-surface);stroke-width:3px;stroke-linejoin:round}
 .ov-lab.one{fill:var(--pc-one)}
 .ov-ext{stroke:var(--pc-gold);stroke-width:.75;stroke-dasharray:3 4;opacity:.8}
@@ -94,7 +96,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
     if (!container) throw new Error("PhiOverlay.create needs a container element.");
     const S = Object.assign({}, DEFAULTS, pick(o.state));
     const size = o.size || (() => ({ W: container.clientWidth, H: container.clientHeight }));
-    let W = 1, H = 1, drag = null, version = 0, snap = null, refocus = null, ghost = null;
+    let lg = null, W = 1, H = 1, drag = null, version = 0, snap = null, refocus = null, ghost = null;
     const coarse = () => !!(root.matchMedia && root.matchMedia("(pointer:coarse)").matches);
 
     const host = document.createElement("div");
@@ -142,16 +144,28 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
     // marks along a side: from (x0, y0) in direction (dx, dy), edge length len, outward normal (nx, ny)
     function sideMarks(x0, y0, dx, dy, len, nx, ny, u, handle) {
       const lo = S.more ? UNIT_MIN : -2, hi = S.more ? UNIT_MAX : 1;
-      for (const m of C.marks(u, len, lo, hi, MINMARK)) {
+      const list = C.marks(u, len, lo, hi, MINMARK);
+      // I13: a label is drawn only where it clears the ones already placed (the 1 first, then the nearest powers); every tick stays
+      const gap = dx ? 30 : 16, placed = [], show = new Set();
+      for (const m of list.slice().sort((a, b) => Math.abs(a.n) - Math.abs(b.n) || b.n - a.n)) {
+        if (placed.every((d) => Math.abs(d - m.d) >= gap)) { placed.push(m.d); show.add(m.n); }
+      }
+      for (const m of list) {
         const px = x0 + dx * m.d, py = y0 + dy * m.d, one = m.n === 0, t = one ? 11 : 7;
-        if (S.ext) el("line", { x1: px - nx * 4000, y1: py - ny * 4000, x2: px + nx * 4000, y2: py + ny * 4000, class: "ov-ext" }, g);
+        // Extend phi marks: only the measured edge (where the 1 slides) runs on, square to it, across the whole drawing
+        if (S.ext && handle) el("line", { x1: nx ? 0 : px, y1: ny ? 0 : py, x2: nx ? W : px, y2: ny ? H : py, class: "ov-ext" }, g);
         el("line", { x1: px, y1: py, x2: px + nx * t, y2: py + ny * t, class: "ov-tick" + (one ? " one" : "") }, g);
-        const tx = el("text", { x: px + nx * (t + 9), y: py + ny * (t + 9) + 4, "text-anchor": nx < 0 ? "end" : nx > 0 ? "start" : "middle", class: "ov-lab" + (one ? " one" : "") }, g);
+        if (!show.has(m.n)) continue;
+        const tx = el("text", { x: px + nx * (t + 9), y: py + ny * (t + 9) + 4, "text-anchor": nx < 0 ? "end" : nx > 0 ? "start" : "middle", class: "ov-lab" + (one ? " one" : "") }, lg);
         tx.textContent = m.label;
         if (one && handle) {
           const ax = dy ? "y" : "x";
-          if (coarse()) el("circle", { cx: px, cy: py, r: 22, class: "ov-hit", "data-h": "one", "data-ax": ax }, g);   // a finger-sized target (I12)
-          const hd = el("circle", { cx: px, cy: py, r: 7, class: "ov-one" + (dy ? " v" : ""), "data-h": "one", "data-ax": ax, tabindex: "0", role: "slider",
+          // I14: within reach of a corner handle the 1's handle steps out from the edge on a short lead, so both stay reachable
+          const near = Math.min(m.d, len - m.d) < 20;
+          if (near) { el("line", { x1: px, y1: py, x2: px + nx * 16, y2: py + ny * 16, class: "ov-lead" }, g); }
+          const hx = near ? px + nx * 16 : px, hy = near ? py + ny * 16 : py;
+          if (coarse()) el("circle", { cx: hx, cy: hy, r: 22, class: "ov-hit", "data-h": "one", "data-ax": ax }, g);   // a finger-sized target (I12)
+          const hd = el("circle", { cx: hx, cy: hy, r: 7, class: "ov-one" + (dy ? " v" : ""), "data-h": "one", "data-ax": ax, tabindex: "0", role: "slider",
             "aria-label": "The 1 mark, " + (dy ? "left" : "top") + " edge", "aria-orientation": dy ? "vertical" : "horizontal",
             "aria-valuemin": UNIT_MIN, "aria-valuemax": UNIT_MAX, "aria-valuenow": S.unit, "aria-valuetext": "1 at " + C.spoken(S.unit) + ", " + u.toFixed(1) + " px. [ and ] or the arrow keys step it." }, g);
           if (refocus === ax) { refocus = null; hd.focus({ preventScroll: true }); }
@@ -167,6 +181,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
         " Lengths are in CSS pixels, which browser zoom and the screen change; ratios between marks do not.";
     }
 
+    const labelOpacity = () => (0.3 + 0.7 * S.op / 100).toFixed(3);
     // ---------- drawing ----------
     function render() {
       const s = size(); W = Math.max(1, s.W); H = Math.max(1, s.H);
@@ -186,8 +201,9 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
         for (let i = 0; i < 6; i++) { const [X, Y, Z] = P, k = phi * phi, D = [Y[0] + (X[0] - Y[0]) * k, Y[1] + (X[1] - Y[1]) * k]; el("line", { x1: Z[0], y1: Z[1], x2: D[0], y2: D[1], class: "ov-tri" }, g); P = [Z, Y, D]; }
       }
       if (S.spiral && S.shape === "frame") { spiralSquares(g, f.x, f.y, f.w, f.h); el("path", { d: spiralPath(f.x, f.y, f.w, f.h), class: "ov-spiral" }, g); }
-      // the frame
-      el("rect", { x: f.x, y: f.y, width: f.w, height: f.h, class: "ov-fill ov-body", "fill-opacity": S.op / 100, "data-h": "move" }, g);
+      // the frame; opacity softens the fill and the labels, never the lines
+      lg = el("g", { class: "ov-labs", opacity: labelOpacity() }, g);
+      el("rect", { x: f.x, y: f.y, width: f.w, height: f.h, class: "ov-fill ov-body", "fill-opacity": (S.op / 100 * 0.4).toFixed(3), "data-h": "move" }, g);
       el("rect", { x: f.x, y: f.y, width: f.w, height: f.h, class: "ov-edge" }, g);
       if (S.shape === "frame") {
         // the golden cut: the square off the left and the smaller golden rectangle beside it
@@ -199,7 +215,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
       } else if (S.shape === "h") { sideMarks(f.x, f.y, 1, 0, f.w, 0, -1, u, true); sideMarks(f.x, f.y + f.h, 1, 0, f.w, 0, 1, u, false); }
       else { sideMarks(f.x, f.y + f.h, 0, -1, f.h, -1, 0, u, true); sideMarks(f.x + f.w, f.y + f.h, 0, -1, f.h, 1, 0, u, false); }
       // the scale's name, when the steps are expanded
-      if (S.more && f.w > 150 && f.h > 44) { const cap = el("text", { x: f.x + 10, y: f.y + 18, class: "ov-cap" }, g); cap.textContent = "Powers of φ · 1 at " + C.label(S.unit); }
+      if (S.more && f.w > 150 && f.h > 44) { const cap = el("text", { x: f.x + 10, y: f.y + 18, class: "ov-cap" }, lg); cap.textContent = "Powers of φ · 1 at " + C.label(S.unit); }
       // corner handles
       const cs = S.shape === "frame" ? [[f.x, f.y, "nw"], [f.x + f.w, f.y, "ne"], [f.x + f.w, f.y + f.h, "se"], [f.x, f.y + f.h, "sw"]] : S.shape === "h" ? [[f.x + f.w, f.y + f.h / 2, "e"]] : [[f.x + f.w / 2, f.y, "n"]];
       for (const [hx, hy, k] of cs) if (coarse()) el("rect", { x: hx - 22, y: hy - 22, width: 44, height: 44, class: "ov-hit", "data-h": k, style: "cursor:pointer" }, g);
