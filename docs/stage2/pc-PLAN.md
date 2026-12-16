@@ -29,6 +29,6 @@ Mirrors the public steps in the owner's Stage 2 ledger. One Code step is one ses
 - [ ] S15 List the extension in the stores (owner, with chat)
 
 ## Phase 4 · Release
-- [x] S16 Release: share card, hub card and v1.0 (Haiku · low)
+- [~] S16 Release: share card, hub card and v1.0 (Haiku · low)
 - [ ] S17 Share card for the demo page on Golden Angle (Haiku · low)
 - [ ] S18 Confirm the release (owner)

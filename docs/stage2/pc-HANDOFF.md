@@ -19,7 +19,7 @@ The demo page runs the shared core in `js/`. `extension/` (Manifest V3, version 
 - I66: OpenRouter free models rate-limited on every try; re-run before release.
 - I67: install dialog not accepted in a real browser (not automatable).
 - Hub card and sister links on the other pages are in other repositories, not done.
-- Rust tray change not compiled here (rustfmt parses it; the desktop check job compiles it on the PR).
+- Rust tray change not compiled here (the desktop check job compiles it on the PR).
 
 ## Next
 S15 (owner): list the extension in the stores, using `docs/STORE-LISTING.md`. Then merge PR #18 into `stage2`, tag `v1.0`, publish the draft release, and re-run the OpenRouter audit (I66) before S17.
