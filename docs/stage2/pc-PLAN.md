@@ -15,7 +15,7 @@ Mirrors the public steps in the owner's Stage 2 ledger. One Code step is one ses
 - [x] S7 Minimize to a strip with symbol menus (Sonnet · high)
 
 ## Phase 2 · Instruments
-- [ ] S8 Click to measure, with snapping (Opus · high)
+- [x] S8 Click to measure, with snapping (Opus · high)
 - [ ] S9 Golden circles, triangles and spirals (Sonnet · high)
 - [ ] S10 Magnifier: on the cursor or beside it (Sonnet · medium)
 - [ ] S21 Measure the golden angle (Sonnet · medium)

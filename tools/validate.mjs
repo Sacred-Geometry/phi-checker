@@ -178,6 +178,38 @@ for (const [f, src] of Object.entries(text)) {
     const short = P.marks(100, 200, lo, hi, 6);
     if (short.some((m) => m.d > 200.5 || m.d < 6)) bad('js/phi-core.js: marks() keeps a mark off the edge.');
     if (!quiet) console.log(`phi math: ${checked} powers of Φ recomputed from exact Lucas and Fibonacci numbers, ${labels} labels and their marks checked to 1e-12`);
+    // the golden angle: 360°/Φ² = 180(3 − √5)°, and its partner 360°/Φ = 180(√5 − 1)°; the two make a full turn in the ratio Φ
+    const GA = typeof P.goldenAngle === 'function' ? P.goldenAngle() : null;
+    if (!GA) bad('js/phi-core.js: goldenAngle() is missing.');
+    else {
+      if (!close(GA.deg, 180 * (3 - Math.sqrt(5))) || !close(GA.deg, 360 / PHI ** 2)) bad(`js/phi-core.js: the golden angle is ${GA.deg}°, want 180(3 − √5)° = 360°/Φ².`);
+      if (!close(GA.partner.deg, 180 * (Math.sqrt(5) - 1)) || !close(GA.deg + GA.partner.deg, 360) || !close(GA.partner.deg / GA.deg, PHI)) bad('js/phi-core.js: the golden angle\'s partner must be 180(√5 − 1)°, with the two making 360° in the ratio Φ.');
+      if (!close(GA.rad, GA.deg * Math.PI / 180) || !close(GA.partner.rad, GA.partner.deg * Math.PI / 180)) bad('js/phi-core.js: the golden angle in radians disagrees with its degrees.');
+      if (GA.text !== '180(3 − √5)°' || GA.partner.text !== '180(√5 − 1)°') bad('js/phi-core.js: the golden angle\'s exact text should be 180(3 − √5)° and 180(√5 − 1)°.');
+    }
+    // js/measure.js: snapping and the results of a chain laid out exactly golden
+    const mctx = vm.createContext({ PhiCore: P });
+    try { vm.runInContext(text['js/measure.js'] || '', mctx, { filename: 'js/measure.js' }); } catch (e) { bad(`js/measure.js does not run without a page: ${e.message}`); }
+    const M = mctx.PhiMeasure;
+    if (!M) bad('js/measure.js must set globalThis.PhiMeasure.');
+    else if (GA) {
+      const t = { points: [[10, 10, 'corner']], segs: [[0, 50, 200, 50, 'edge']], circles: [[100, 100, 30]] };
+      const a = M.snap([15, 14], t), b = M.snap([80, 55], t), c = M.snap([80, 55], t, { off: true }), d = M.snap([100, 135], t);
+      if (a.kind !== 'corner' || a.x !== 10 || a.y !== 10) bad('js/measure.js: snap() misses a corner within reach.');
+      if (b.kind !== 'edge' || b.x !== 80 || b.y !== 50) bad('js/measure.js: snap() does not land on the nearest point of an edge.');
+      if (c.kind !== 'free' || c.x !== 80 || c.y !== 55) bad('js/measure.js: snap() with off (Shift) must keep the free click.');
+      if (d.kind !== 'edge' || !close(d.x, 100) || !close(d.y, 130)) bad('js/measure.js: snap() does not land on a circle.');
+      // A → B → C: AB = 100 px, BC = 100·Φ px, the corner at B the golden angle; with the 1 at 100 px
+      const th = Math.PI - GA.rad, pts = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100 + 100 * PHI * Math.cos(th), y: 100 * PHI * Math.sin(th) }];
+      const r = M.results(pts, { unit: 100 });
+      if (r.segs.length !== 2 || !close(r.segs[0].len, 100) || !close(r.segs[1].len, 100 * PHI, 1e-9)) bad('js/measure.js: results() lengths are wrong.');
+      if (!r.ratios[0] || r.ratios[0].nearest.n !== 1 || Math.abs(r.ratios[0].nearest.gap) > 1e-9 || r.ratios[0].big !== 'BC') bad('js/measure.js: results() should read BC ÷ AB = Φ.');
+      if (!r.segs[1].nearest || r.segs[1].nearest.n !== 1 || r.segs[0].nearest.n !== 0) bad('js/measure.js: results() should read AB as 1 and BC as Φ in units of the 1.');
+      if (!r.angles[0] || Math.abs(r.angles[0].gap) > 1e-9) bad(`js/measure.js: the angle at B should be the golden angle, got ${r.angles[0] && r.angles[0].deg}°.`);
+      const tx = M.text(r);
+      if (!/BC ÷ AB = 1\.6180 = Φ/.test(tx) || !/∠ABC = 137\.51°/.test(tx)) bad('js/measure.js: text() does not read the golden chain back.');
+      if (!quiet) console.log(`golden angle: ${GA.deg.toFixed(10)}° = 180(3 − √5)° checked to 1e-12; measuring checked on a golden chain`);
+    }
   }
   // one source: no other script may carry its own copy of the power formula
   for (const [f, src] of Object.entries(text)) {
@@ -187,7 +219,7 @@ for (const [f, src] of Object.entries(text)) {
 }
 
 // ---------- required files ----------
-for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md', 'js/phi-core.js', 'js/overlay.js']) {
+for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md', 'js/phi-core.js', 'js/overlay.js', 'js/measure.js']) {
   try { await stat(join(root, f)); } catch { bad(`${f} is missing.`); }
 }
 

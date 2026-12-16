@@ -148,6 +148,7 @@
     const S = Object.assign({}, DEFAULTS, pick(o.state));
     const size = o.size || (() => ({ W: container.clientWidth, H: container.clientHeight }));
     let lg = null, W = 1, H = 1, drag = null, version = 0, snap = null, refocus = null, ghost = null;
+    let targets = { points: [], segs: [], circles: [] };   // what a measuring click may snap to: the frame's corners, edges and marks
     const coarse = () => !!(root.matchMedia && root.matchMedia("(pointer:coarse)").matches);
     const cell = () => (coarse() ? CELL_TOUCH : CELL);
     let tipKey = null, tips = {}, tg = null, menuOpen = null, nStrip = 0;
@@ -231,6 +232,7 @@
         // I16: every tick, labeled or skipped, tells what it is on hover; the edge's reader below does the same from the keyboard
         const txt = m.label + (one ? "" : " = " + C.value(m.n).toFixed(4)) + " · " + m.d.toFixed(1) + " px";
         tips[key] = { x: px, y: py, nx, ny, t, text: txt };
+        targets.points.push({ x: px, y: py, label: m.label + " mark, " + name + " edge" });
         reads.push({ key, say: C.spoken(m.n) + ", " + m.d.toFixed(1) + " pixels from the start of the " + name + " edge" + (one ? "" : ", " + C.value(m.n).toFixed(4) + " times the 1") });
         el("line", { x1: px, y1: py, x2: px + nx * (t + 12), y2: py + ny * (t + 12), class: "ov-tickhit", "data-tip": key }, g);
         if (!show.has(m.n)) continue;
@@ -295,13 +297,16 @@
     function render() {
       const s = size(); W = Math.max(1, s.W); H = Math.max(1, s.H);
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      // I21: a drawing replaces the marks, so note which edge reader or 1 mark has focus and give it back afterward
+      const act = shadow.activeElement, keep = act && g.contains(act) && act !== g ? (act.getAttribute("data-edge") ? "[data-edge=" + act.getAttribute("data-edge") + "]" : act.getAttribute("data-ax") ? ".ov-one[data-ax=" + act.getAttribute("data-ax") + "]" : null) : null;
       g.replaceChildren();
+      targets = { points: [], segs: [], circles: [] };
       if (S.shape !== "frame") keepIn();     // a strip stays whole inside the container, after a resize or a change of shape too
       fitUnit();
       const f = frame(), u = unitPx(f), cx = f.x + f.w / 2, cy = f.y + f.h / 2;
       tips = {};
       // golden overlays first, under the frame
-      if (S.circles) { const r0 = (S.shape === "frame" ? Math.min(f.w, f.h) : Math.max(f.w, f.h) * phi) / 2; for (let n = -4; n <= 3; n++) { const r = r0 * C.value(n); if (r > 2 && r < W * 1.2) el("circle", { cx, cy, r, class: "ov-ring" + (n === 0 ? " base" : "") }, g); } }
+      if (S.circles) { const r0 = (S.shape === "frame" ? Math.min(f.w, f.h) : Math.max(f.w, f.h) * phi) / 2; for (let n = -4; n <= 3; n++) { const r = r0 * C.value(n); if (r > 2 && r < W * 1.2) { el("circle", { cx, cy, r, class: "ov-ring" + (n === 0 ? " base" : "") }, g); targets.circles.push({ cx, cy, r, label: "golden circle " + C.label(n) }); } } targets.points.push({ x: cx, y: cy, label: "center of the circles" }); }
       if (S.tri && S.shape === "frame") {
         // golden triangle: apex at the top middle, legs : base = Φ, base on the bottom edge
         const hgt = f.h, base = 2 * hgt * Math.tan(Math.PI / 10), bx = cx - base / 2;
@@ -316,9 +321,11 @@
       lg = el("g", { class: "ov-labs", opacity: labelOpacity() }, g);
       el("rect", { x: f.x, y: f.y, width: f.w, height: f.h, class: "ov-fill ov-body", "fill-opacity": (S.op / 100 * 0.4).toFixed(3), "data-h": "move" }, g);
       el("rect", { x: f.x, y: f.y, width: f.w, height: f.h, class: "ov-edge" }, g);
+      const fc = [[f.x, f.y], [f.x + f.w, f.y], [f.x + f.w, f.y + f.h], [f.x, f.y + f.h]], what = S.shape === "frame" ? "frame" : "strip";
+      fc.forEach((p, i) => { const q = fc[(i + 1) % 4]; targets.points.push({ x: p[0], y: p[1], label: what + " corner" }); targets.segs.push({ x1: p[0], y1: p[1], x2: q[0], y2: q[1], label: what + " edge" }); });
       if (S.shape === "frame") {
         // the golden cut: the square off the left and the smaller golden rectangle beside it
-        if (f.w >= f.h) el("line", { x1: f.x + f.h, y1: f.y, x2: f.x + f.h, y2: f.y + f.h, class: "ov-sq" }, g);
+        if (f.w >= f.h) { el("line", { x1: f.x + f.h, y1: f.y, x2: f.x + f.h, y2: f.y + f.h, class: "ov-sq" }, g); targets.segs.push({ x1: f.x + f.h, y1: f.y, x2: f.x + f.h, y2: f.y + f.h, label: "golden cut" }); }
         sideMarks(f.x, f.y, 1, 0, f.w, 0, -1, u, true, "top", "top");                    // top, left to right
         sideMarks(f.x + f.w, f.y, 0, 1, f.h, 1, 0, u, false, "right", "right");          // right, top to bottom
         sideMarks(f.x + f.w, f.y + f.h, -1, 0, f.w, 0, 1, u, false, "bottom", "bottom"); // bottom, right to left
@@ -333,6 +340,7 @@
       for (const [hx, hy, k] of cs) el("rect", { x: hx - 6, y: hy - 6, width: 12, height: 12, rx: 2, class: "ov-h", "data-h": k, style: "cursor:" + (k === "e" ? "ew" : k === "n" ? "ns" : k === "nw" || k === "se" ? "nwse" : "nesw") + "-resize" }, g);
       if (drag && drag.h === "one" && ghost) { const gx = drag.ax === "x" ? ghost[0] : f.x, gy = drag.ax === "x" ? f.y : ghost[1]; el("circle", { cx: gx, cy: gy, r: 11, class: "ov-ghost" }, g); }
       tg = el("g", { class: "ov-tipg" }, g); if (tipKey && !tips[tipKey]) tipKey = null; showTip();
+      if (keep && !g.contains(shadow.activeElement)) { const back = g.querySelector(keep); (back || g).focus({ preventScroll: true }); }
       g.classList.toggle("dragging", !!drag);
       g.setAttribute("aria-label", label());
       syncUI(f);
@@ -624,6 +632,10 @@
     return {
       host, get, set, render, show, hide, snapshot, destroy, refreshTools: refreshUI, toggleStrip,
       frame, unitPx: () => unitPx(frame()),
+      // what a measuring click may snap to, in the container's px: the frame's corners, edges, golden cut and marks, and the circles
+      // which part of the overlay is under a point in client px: "ui" (toolbar or menu), a handle ("move", "one", "nw", "e", …) or null
+      partAt: (x, y) => { const n = shown && shadow.elementFromPoint ? shadow.elementFromPoint(x, y) : null; return !n || n === host ? null : ui.contains(n) ? "ui" : (n.getAttribute && n.getAttribute("data-h")) || null; },
+      snapTargets: () => (shown ? { points: targets.points.slice(), segs: targets.segs.slice(), circles: targets.circles.slice() } : { points: [], segs: [], circles: [] }),
       visible: () => shown,
       focus: () => g.focus({ preventScroll: true }),
       passBody: (on) => svg.classList.toggle("pass", !!on),   // let clicks on the frame's body fall through (measuring)
