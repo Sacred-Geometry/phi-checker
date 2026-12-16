@@ -1,6 +1,6 @@
 # Phi Checker · Golden Calipers
 
-An overlay that measures anything on screen in powers of the golden ratio, for design, architecture and any precision work. A golden frame, marked Φ and φ on all four edges, that you lay over a drawing, a photo, a web page or (later) any app.
+An overlay that measures anything on screen in powers of the golden ratio, for design, architecture and any precision work. A golden frame, marked Φ and φ on all four edges, that you lay over a drawing, a photo, a web page or any app.
 
 Planned live address: https://sacred-geometry.github.io/phi-checker/ (GitHub Pages, `main`, root).
 
@@ -13,7 +13,8 @@ By Giacomo Aureo. Part of the Sacred Geometry pages with [Golden Section](https:
 - `index.html`, `css/`, `js/`: the explanation and demo page, with the instrument drawn over a temple front. Static files, no build step.
 - `tools/validate.mjs`: checks the page and fails on any outside request. It runs on every push and pull request.
 - `extension/`: the browser extension, one Manifest V3 folder for Chromium browsers (Chrome, Edge, Brave) and Firefox, running the same core files. It asks only for `activeTab` and `scripting`. Until the stores list it, install it by hand: see [extension/README.md](extension/README.md).
-- Planned: an offline web app and a desktop overlay app, built from this repo and running the same core files.
+- `desktop/`: the desktop overlay app for Windows, macOS and Linux, a transparent, always-on-top window that lets clicks through to the apps underneath except on the frame. It runs the same core files and makes no network requests. Installers come from the Releases page: see [desktop/README.md](desktop/README.md).
+- Planned: an offline web app, built from this repo and running the same core files.
 
 ## Run it
 

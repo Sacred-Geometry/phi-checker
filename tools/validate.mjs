@@ -11,6 +11,8 @@
 //   6. The magnifier's zoom list, and where an extension can't draw (js/reach.js).
 //   7. The extension (extension/): permissions activeTab and scripting only, no host permissions, a strict CSP, no remote code,
 //      no outside address in its scripts, every file it names present, and the shared core files the same as js/, byte for byte.
+//   8. The desktop app (desktop/): the same core files as js/, byte for byte; a strict CSP with IPC as its only connection;
+//      no updater, no remote pages, no plugin beyond the global shortcut; only the Rust crates listed in DESKTOP_CRATES.
 //
 //   node tools/validate.mjs            check and print a summary
 //   node tools/validate.mjs --quiet    check only
@@ -27,8 +29,8 @@ const bad = (m) => problems.push(m);
 
 // Files that may call fetch() for files of this same site (none yet; S13 adds the service worker's).
 const LOCAL_FETCH_OK = new Set([]);
-const SKIP_DIRS = new Set(['.git', 'node_modules']);
-const TEXT = new Set(['.html', '.css', '.js', '.mjs', '.json', '.svg', '.webmanifest']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', 'target', 'gen', 'dist']);
+const TEXT = new Set(['.html', '.css', '.js', '.mjs', '.json', '.svg', '.webmanifest', '.rs', '.toml', '.yml']);
 
 async function walk(dir) {
   const out = [];
@@ -419,8 +421,67 @@ for (const [f, src] of Object.entries(text)) {
   if (!quiet && m) console.log(`extension: permissions ${(m.permissions || []).join(', ')}; no host access; strict CSP; ${SHARED.length} shared files match js/`);
 }
 
+// ---------- 8. the desktop app ----------
+// The Rust crates the app may use. Each was read for network use: none makes a request (no updater, no HTTP client).
+const DESKTOP_CRATES = new Set(['tauri', 'tauri-build', 'tauri-plugin-global-shortcut', 'xcap', 'serde']);
+{
+  const DESKTOP = ['phi-core.js', 'golden.js', 'overlay.js', 'measure.js', 'magnifier.js'];
+  for (const f of DESKTOP) {
+    const a = text['js/' + f], b = text['desktop/app/js/' + f];
+    if (b === undefined) bad(`desktop/app/js/${f} is missing; run node tools/sync-extension.mjs.`);
+    else if (a !== b) bad(`desktop/app/js/${f} differs from js/${f}; run node tools/sync-extension.mjs.`);
+  }
+  // the overlay page loads only its own files
+  const dp = text['desktop/app/index.html'] || '';
+  if (!dp) bad('desktop/app/index.html is missing.');
+  for (const m of dp.matchAll(/<(?:link|script|img)\b[^>]*?\b(?:href|src)\s*=\s*"([^"#]+)"/g)) {
+    if (isOutside(m[1])) continue;
+    try { await stat(join(root, 'desktop/app', m[1])); } catch { bad(`desktop/app/index.html: ${m[1]} does not exist.`); }
+  }
+  const dIds = new Set([...dp.matchAll(/\sid\s*=\s*"([^"]+)"/g)].map((m) => m[1]));
+  for (const m of (text['desktop/app/desktop.js'] || '').matchAll(/\$\("([^"]+)"\)/g)) if (!dIds.has(m[1])) bad(`desktop/app/desktop.js: $("${m[1]}") has no element in desktop/app/index.html.`);
+  let c = null;
+  try { c = JSON.parse(text['desktop/src-tauri/tauri.conf.json'] || ''); } catch (e) { bad(`desktop/src-tauri/tauri.conf.json does not parse: ${e.message}`); }
+  if (c) {
+    const app = c.app || {}, sec = app.security || {};
+    if ((c.build || {}).frontendDist !== '../app') bad('desktop/src-tauri/tauri.conf.json: build.frontendDist must be ../app (the bundled page, never a remote address).');
+    if ((c.build || {}).devUrl) bad('desktop/src-tauri/tauri.conf.json: no devUrl; the app loads only its bundled files.');
+    for (const w of app.windows || []) if (w.url && isOutside(w.url)) bad(`desktop/src-tauri/tauri.conf.json: window ${w.label} loads an outside address.`);
+    const csp = sec.csp || '';
+    const dir = (name) => { const d = csp.split(';').map((x) => x.trim()).find((x) => x.split(/\s+/)[0] === name); return d ? d.split(/\s+/).slice(1) : null; };
+    if ((dir('script-src') || []).join(' ') !== "'self'") bad("desktop/src-tauri/tauri.conf.json: the CSP must set script-src 'self' and nothing else.");
+    if ((dir('default-src') || []).join(' ') !== "'none'") bad("desktop/src-tauri/tauri.conf.json: the CSP must set default-src 'none'.");
+    const cs = (dir('connect-src') || []).sort().join(' ');
+    if (cs !== 'http://ipc.localhost ipc:') bad('desktop/src-tauri/tauri.conf.json: connect-src must be the app\'s own IPC only (ipc: http://ipc.localhost).');
+    if (/https:|\*|wasm|unsafe-eval/.test(csp) || /https?:\/\/(?!ipc\.localhost)/.test(csp)) bad('desktop/src-tauri/tauri.conf.json: the CSP must not allow outside hosts, wildcards or eval.');
+    if (sec.dangerousDisableAssetCspModification || sec.dangerousRemoteDomainIpcAccess || sec.dangerousUseHttpScheme) bad('desktop/src-tauri/tauri.conf.json: no "dangerous" security switches.');
+    if ('updater' in (c.plugins || {}) || (c.bundle || {}).createUpdaterArtifacts) bad('desktop/src-tauri/tauri.conf.json: no updater (the owner has not asked for one).');
+  }
+  // capabilities: the page gets the shell's events and no plugin permission that reaches outside
+  for (const [f, src] of Object.entries(text)) {
+    if (!f.startsWith('desktop/src-tauri/capabilities/')) continue;
+    let cap = null; try { cap = JSON.parse(src); } catch (e) { bad(`${f} does not parse.`); continue; }
+    if (cap.remote) bad(`${f}: no remote pages may use the app's commands.`);
+    for (const p of cap.permissions || []) { const id = typeof p === 'string' ? p : p.identifier; if (!/^core:(event|window|app):/.test(id)) bad(`${f}: permission ${id} is not allowed (core events and window calls only).`); }
+  }
+  // the Rust crates: only the listed ones
+  const toml = (text['desktop/src-tauri/Cargo.toml'] || '').replace(/#.*$/gm, '');
+  if (!toml) bad('desktop/src-tauri/Cargo.toml is missing.');
+  for (const sec of toml.matchAll(/^\[((?:[\w.'"()=, -]*\.)?(?:build-)?dependencies)\]\s*\n([\s\S]*?)(?=^\[|(?![\s\S]))/gm))
+    for (const d of sec[2].matchAll(/^([\w-]+)\s*=/gm)) if (!DESKTOP_CRATES.has(d[1])) bad(`desktop/src-tauri/Cargo.toml: crate ${d[1]} is not in DESKTOP_CRATES; read it for network use first.`);
+  if (/updater|reqwest|ureq|hyper|tauri-plugin-http/.test(toml)) bad('desktop/src-tauri/Cargo.toml: no updater or HTTP client.');
+  // no outside address in the app's scripts or Rust, and no code from a string
+  for (const [f, src] of Object.entries(text)) {
+    if (!f.startsWith('desktop/') || !/\.(js|rs)$/.test(f) || f.startsWith('desktop/app/js/')) continue;
+    const code = src.replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1');
+    for (const u of code.matchAll(/["'`](https?:\/\/[^"'`]*)/g)) if (u[1] !== 'http://www.w3.org/2000/svg') bad(`${f}: names an outside address (${u[1]}).`);
+    if (/\beval\s*\(|new\s+Function\s*\(|\bsetTimeout\s*\(\s*["'`]/.test(code)) bad(`${f}: runs code from a string.`);
+  }
+  if (!quiet && c) console.log(`desktop: CSP with IPC only, no updater, crates ${[...DESKTOP_CRATES].join(', ')}; ${DESKTOP.length} shared files match js/`);
+}
+
 // ---------- required files ----------
-for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md', 'js/phi-core.js', 'js/golden.js', 'js/overlay.js', 'js/measure.js', 'extension/manifest.json', 'extension/README.md', 'tools/sync-extension.mjs', 'tools/pack-extension.mjs']) {
+for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md', 'js/phi-core.js', 'js/golden.js', 'js/overlay.js', 'js/measure.js', 'extension/manifest.json', 'extension/README.md', 'tools/sync-extension.mjs', 'tools/pack-extension.mjs', 'desktop/README.md', 'desktop/src-tauri/tauri.conf.json', '.github/workflows/desktop.yml']) {
   try { await stat(join(root, f)); } catch { bad(`${f} is missing.`); }
 }
 
