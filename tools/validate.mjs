@@ -8,6 +8,9 @@
 //   4. House style: American spelling, and no "proved"/"proof" claims.
 //   5. Phi math: js/phi-core.js runs without a page and every power, exact text, label and mark it gives is checked
 //      against BigInt Lucas and Fibonacci numbers, to 1e-12 (recomputed, not proved). No other script may copy the math.
+//   6. The magnifier's zoom list, and where an extension can't draw (js/reach.js).
+//   7. The extension (extension/): permissions activeTab and scripting only, no host permissions, a strict CSP, no remote code,
+//      no outside address in its scripts, every file it names present, and the shared core files the same as js/, byte for byte.
 //
 //   node tools/validate.mjs            check and print a summary
 //   node tools/validate.mjs --quiet    check only
@@ -336,7 +339,7 @@ for (const [f, src] of Object.entries(text)) {
   }
   // one source: no other script may carry its own copy of the power formula
   for (const [f, src] of Object.entries(text)) {
-    if (!/^js\/.*\.js$/.test(f) || f === 'js/phi-core.js') continue;
+    if (!/^(?:extension\/)?js\/.*\.js$|^extension\/[^/]+\.js$/.test(f) || /^(?:extension\/)?js\/phi-core\.js$/.test(f)) continue;
     if (/\bfibLuc\b|Math\.sqrt\(5\)|PHI\s*\*\*/.test(src)) bad(`${f}: computes powers of Φ itself; use PhiCore from js/phi-core.js.`);
   }
 }
@@ -361,8 +364,63 @@ for (const [f, src] of Object.entries(text)) {
   if (!zl || zl[1].replace(/\s/g, '') !== '2,3,5,8,10,13') bad('js/magnifier.js: ZOOMS must be 2, 3, 5, 8, 10, 13.');
 }
 
+// ---------- 7. the extension ----------
+{
+  const SHARED = ['phi-core.js', 'golden.js', 'overlay.js', 'measure.js', 'magnifier.js', 'reach.js'];
+  const ALLOWED = new Set(['activeTab', 'scripting']);
+  const exists = async (f) => { try { await stat(join(root, f)); return true; } catch { return false; } };
+  let m = null;
+  try { m = JSON.parse(text['extension/manifest.json'] || ''); } catch (e) { bad(`extension/manifest.json does not parse: ${e.message}`); }
+  if (m) {
+    if (m.manifest_version !== 3) bad('extension/manifest.json: manifest_version must be 3.');
+    const perms = m.permissions || [];
+    for (const p of perms) if (!ALLOWED.has(p)) bad(`extension/manifest.json: permission "${p}" is not allowed; only activeTab and scripting.`);
+    for (const p of ALLOWED) if (!perms.includes(p)) bad(`extension/manifest.json: permission "${p}" is missing.`);
+    for (const k of ['host_permissions', 'optional_permissions', 'optional_host_permissions', 'content_scripts', 'externally_connectable', 'web_accessible_resources', 'update_url', 'oauth2', 'key'])
+      if (k in m) bad(`extension/manifest.json: "${k}" is not allowed (no host access, no outside connections, no remote code).`);
+    const csp = (m.content_security_policy || {}).extension_pages || '';
+    const dir = (name) => { const d = csp.split(';').map((x) => x.trim()).find((x) => x.split(/\s+/)[0] === name); return d ? d.split(/\s+/).slice(1) : null; };
+    const ss = dir('script-src');
+    if (!ss || ss.join(' ') !== "'self'") bad("extension/manifest.json: the CSP must set script-src 'self' and nothing else.");
+    if (!(dir('object-src') || []).includes("'none'")) bad("extension/manifest.json: the CSP must set object-src 'none'.");
+    if ((dir('connect-src') || ['?']).join(' ') !== "'none'") bad("extension/manifest.json: the CSP must set connect-src 'none' (no network from extension pages).");
+    if (/unsafe-|https?:|\*|wasm/.test(csp)) bad('extension/manifest.json: the CSP must not allow unsafe sources, outside hosts or wildcards.');
+    if ('sandbox' in (m.content_security_policy || {})) bad('extension/manifest.json: no sandbox pages.');
+    const g = (m.browser_specific_settings || {}).gecko;
+    if (!g || !g.id) bad('extension/manifest.json: browser_specific_settings.gecko.id is needed for Firefox (D2).');
+    const bg = m.background || {};
+    if (!bg.service_worker || !(bg.scripts || []).includes(bg.service_worker)) bad('extension/manifest.json: one background file serves both, as service_worker (Chromium) and in scripts (Firefox).');
+    const named = [bg.service_worker, ...(bg.scripts || []), (m.options_ui || {}).page, (m.action || {}).default_popup,
+      ...Object.values(m.icons || {}), ...Object.values((m.action || {}).default_icon || {})].filter(Boolean);
+    for (const f of named) if (!(await exists('extension/' + f))) bad(`extension/manifest.json names ${f}, which does not exist.`);
+    if (!m.commands || !m.commands._execute_action) bad('extension/manifest.json: a shortcut (_execute_action) is expected.');
+  }
+  // the files the background injects, and the module imports, must be in the folder
+  const bgSrc = text['extension/background.js'] || '';
+  const files = /const FILES = \[([^\]]*)\]/.exec(bgSrc);
+  if (!files) bad('extension/background.js: the FILES list is missing.');
+  else for (const f of [...files[1].matchAll(/"([^"]+)"/g)].map((x) => x[1])) if (!(await exists('extension/' + f))) bad(`extension/background.js injects ${f}, which does not exist.`);
+  for (const x of bgSrc.matchAll(/^import\s+["']([^"']+)["']/gm)) if (!(await exists(join('extension', x[1])))) bad(`extension/background.js imports ${x[1]}, which does not exist.`);
+  if (!/PhiReach\.cantDraw|Reach\.cantDraw/.test(bgSrc)) bad('extension/background.js must ask PhiReach.cantDraw before injecting (I32).');
+  // the extension runs the same core files as the page
+  for (const f of SHARED) {
+    const a = text['js/' + f], b = text['extension/js/' + f];
+    if (b === undefined) bad(`extension/js/${f} is missing; run node tools/sync-extension.mjs.`);
+    else if (a !== b) bad(`extension/js/${f} differs from js/${f}; run node tools/sync-extension.mjs.`);
+  }
+  // no outside address in the extension's scripts, and no way to run code from a string
+  for (const [f, src] of Object.entries(text)) {
+    if (!f.startsWith('extension/') || !f.endsWith('.js')) continue;
+    const code = src.replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1');
+    const allowedUrl = (u) => u === 'https://sacred-geometry.github.io/YinYangGenerator/' || u === 'http://www.w3.org/2000/svg';
+    for (const u of code.matchAll(/["'`](https?:\/\/[^"'`]*)/g)) if (!allowedUrl(u[1])) bad(`${f}: names an outside address (${u[1]}).`);
+    if (/\beval\s*\(|new\s+Function\s*\(|\bsetTimeout\s*\(\s*["'`]|\bconnectNative\b|\bsendNativeMessage\b/.test(code)) bad(`${f}: runs code from a string or talks to a native app.`);
+  }
+  if (!quiet && m) console.log(`extension: permissions ${(m.permissions || []).join(', ')}; no host access; strict CSP; ${SHARED.length} shared files match js/`);
+}
+
 // ---------- required files ----------
-for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md', 'js/phi-core.js', 'js/golden.js', 'js/overlay.js', 'js/measure.js']) {
+for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md', 'js/phi-core.js', 'js/golden.js', 'js/overlay.js', 'js/measure.js', 'extension/manifest.json', 'extension/README.md', 'tools/sync-extension.mjs', 'tools/pack-extension.mjs']) {
   try { await stat(join(root, f)); } catch { bad(`${f} is missing.`); }
 }
 

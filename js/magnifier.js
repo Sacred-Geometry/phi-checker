@@ -3,7 +3,8 @@
 //   drawingSource  the demo page: a magnified view of the page's own drawing (SVG), with a copy of the frame on top
 //   captureSource  the extension and the desktop app: a magnified view of a picture of the screen, taken on demand and
 //                  held in memory only while the magnifier is on (release() lets go of it); nothing is stored or sent
-// A source is { mount(lens, D), draw(cx, cy, zoom, D), unmount() }; cx, cy are client pixels (the pointer's own).
+// A source is { mount(lens, D), draw(cx, cy, zoom, D), unmount() }, and optionally read(cx, cy) for a line of text under the lens
+// (I36: the capture source gives the point in CSS px and the picture's pixels per CSS px); cx, cy are client pixels (the pointer's own).
 (function (root) {
   "use strict";
 
@@ -37,35 +38,43 @@
   }
 
   // A picture of the visible screen: `image` is anything drawImage takes (an ImageBitmap, an image, a canvas); `scale` is picture
-  // pixels per CSS pixel (the capture's width over the window's inner width). Past 5× the pixels show square, as they are.
+  // pixels per CSS pixel (the capture's width over the window's inner width). Past 3× the pixels show square, as they are.
+  // `overlay()` may return an SVG node in client px (the frame's copy, the measured points) to lay over the picture, live, so the
+  // picture can be taken with them hidden and they still show in the lens as they are now.
   function captureSource(o) {
     o = o || {};
-    let image = o.image || null, scale = o.scale || 1, cv, ctx;
+    let image = o.image || null, scale = o.scale || 1, cv, ctx, svg, ov;
     return {
       mount(lens, D) {
         const dpr = Math.min(2, (root.devicePixelRatio || 1));
-        cv = document.createElement("canvas"); cv.width = cv.height = Math.round(D * dpr); cv.style.cssText = "width:100%;height:100%;display:block";
+        cv = document.createElement("canvas"); cv.width = cv.height = Math.round(D * dpr); cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
         cv.setAttribute("aria-hidden", "true"); ctx = cv.getContext("2d"); lens.append(cv);
+        if (o.overlay) { svg = mk("svg", { "aria-hidden": "true" }); svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;overflow:hidden"; ov = mk("g", {}, svg); lens.append(svg); }
       },
       draw(cx, cy, zoom, D) {
         if (!ctx) return;
         ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+        if (svg) { const w = D / zoom; svg.setAttribute("viewBox", `${cx - w / 2} ${cy - w / 2} ${w} ${w}`); const node = o.overlay(); ov.replaceChildren(...(node ? [node] : [])); }
         if (!image) return;
         const sw = D / zoom * scale;
         ctx.imageSmoothingEnabled = zoom <= 3;
         ctx.drawImage(image, cx * scale - sw / 2, cy * scale - sw / 2, sw, sw, 0, 0, cv.width, cv.height);
       },
+      // I36: the point to the tenth of a CSS pixel, and how many of the picture's pixels make one CSS pixel
+      read(cx, cy) { return cx.toFixed(1) + ", " + cy.toFixed(1) + " px" + (image ? " · " + scale.toFixed(2) + " picture px per px" : ""); },
       setImage(img, s) { release(); image = img; if (s) scale = s; },
       has: () => !!image,
+      scale: () => scale,
       release,
-      unmount() { release(); if (cv) cv.remove(); cv = ctx = null; },
+      unmount() { release(); if (cv) cv.remove(); if (svg) svg.remove(); cv = ctx = svg = ov = null; },
     };
     function release() { if (image && typeof image.close === "function") { try { image.close(); } catch (e) { /* already closed */ } } image = null; if (ctx) ctx.clearRect(0, 0, cv.width, cv.height); }
   }
 
   // ---------- the magnifier ----------
-  // create({ container, source, diameter, zoom, at, on, keys, wheel, onChange })
+  // create({ container, source, diameter, zoom, at, on, keys, wheel, live, onChange })
   //   container  the positioned element the loupe sits in (it is placed within this element's box)
+  //   live       optional: a polite live region of the host's (in its toolbar or menu) to speak in; else one is made in `container`
   //   keys       true: + and − (and = and _) step the magnification while it is on, except while typing
   //   wheel      "alt": Alt and the wheel steps it (the plain wheel still scrolls); "off" for none
   //   onChange   ({ on, zoom, at }) after any change, for the host to save and to refresh its menus
@@ -85,9 +94,15 @@
       for (const [a, b] of arm) { mk("line", { x1: a, y1: c, x2: b, y2: c }, g); mk("line", { x1: c, y1: a, x2: c, y2: b }, g); }
     }
     const zx = document.createElement("span"); zx.className = "zx";
-    loupe.append(lens, cross, zx); box.append(loupe); src.mount(lens, D);
+    const rd = document.createElement("span"); rd.className = "rd"; rd.hidden = !src.read;
+    rd.style.cssText = "position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;font:500 11px/1.2 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-variant-numeric:tabular-nums;padding:3px 6px;border-radius:5px";
+    loupe.append(lens, cross, zx, rd); src.mount(lens, D);
 
-    const live = document.createElement("span"); live.setAttribute("role", "status"); live.setAttribute("aria-live", "polite"); live.style.cssText = SR; box.append(live);
+    // I44: the live region is made before the loupe and is never hidden, so a screen reader has it in view when it speaks;
+    // a host may pass its own (in its menu) instead
+    const own = !o.live, live = o.live || document.createElement("span");
+    if (own) { live.setAttribute("role", "status"); live.setAttribute("aria-live", "polite"); live.style.cssText = SR; box.append(live); }
+    box.append(loupe);
 
     const tell = (t) => { live.textContent = ""; setTimeout(() => { live.textContent = t; }, 30); };
     const sayZoom = () => { zx.textContent = zoom + "×"; };
@@ -105,10 +120,15 @@
     }
     function move(cx, cy) {
       last = [cx, cy]; if (!on) return;
-      src.draw(cx, cy, zoom, D); place(cx, cy); loupe.style.display = "block";
+      src.draw(cx, cy, zoom, D); if (src.read) rd.textContent = src.read(cx, cy); place(cx, cy); loupe.style.display = "block";
     }
     const hide = () => { last = null; loupe.style.display = "none"; };
-    function setOn(v) { on = !!v; if (!on) { loupe.style.display = "none"; if (src.release) src.release(); } else if (last) move(last[0], last[1]); changed(); }
+    function setOn(v, quiet) {
+      const was = on; on = !!v;
+      if (!on) { loupe.style.display = "none"; if (src.release) src.release(); } else if (last) move(last[0], last[1]);
+      changed();
+      if (!quiet && was !== on) tell(on ? "Magnifier on, " + zoom + " times, " + (at === "on" ? "on the cursor" : "beside the cursor") + ". Plus and minus step it." : "Magnifier off.");
+    }
     function setZoom(z, quiet) { zoom = nearestZoom(z); if (last) move(last[0], last[1]); changed(); if (!quiet) tell("Magnification " + zoom + " times."); }
     function step(d) { const i = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + d)); if (ZOOMS[i] === zoom) { tell("Magnification " + zoom + " times, the " + (d > 0 ? "most" : "least") + " it gives."); return; } setZoom(ZOOMS[i]); }
     function setAt(a) { at = a === "on" ? "on" : "off"; if (last) move(last[0], last[1]); changed(); }
@@ -120,12 +140,17 @@
       if (e.key === "+" || e.key === "=") { step(1); e.preventDefault(); }
       else if (e.key === "-" || e.key === "_" || e.key === "−") { step(-1); e.preventDefault(); }
     };
-    // Alt and the wheel: one step for each notch; a trackpad's small deltas add up to a step each 60 units, no faster than every 90 ms
+    // Alt and the wheel: one step for each notch; a trackpad's small deltas add up to a step each 60 units, no faster than every 90 ms.
+    // Lines and pages are turned into pixels first, a pause of 250 ms starts the sum again (so a slow drift never steps by itself),
+    // and a turn of direction drops what was summed the other way. (I45: still to be tried on a real trackpad.)
+    let wheelLast = 0;
     const onWheel = (e) => {
       if (!on || !e.altKey) return;
       e.preventDefault();
-      const d = e.deltaMode === 1 ? e.deltaY * 20 : e.deltaY; wheelAcc += d;
-      const now = Date.now(); if (Math.abs(wheelAcc) < 60 || now - wheelAt < 90) return;
+      const now = Date.now(), d = e.deltaMode === 1 ? e.deltaY * 20 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      if (now - wheelLast > 250 || (d && wheelAcc && Math.sign(d) !== Math.sign(wheelAcc))) wheelAcc = 0;
+      wheelLast = now; wheelAcc += d;
+      if (Math.abs(wheelAcc) < 60 || now - wheelAt < 90) return;
       step(wheelAcc < 0 ? 1 : -1); wheelAcc = 0; wheelAt = now;
     };
     if (o.keys !== false) document.addEventListener("keydown", onKey);
@@ -135,7 +160,7 @@
     return {
       setOn, setZoom, step, setAt, move, hide, refresh: () => { if (last) move(last[0], last[1]); },
       get: () => ({ on, zoom, at }), element: loupe, source: src,
-      destroy() { document.removeEventListener("keydown", onKey); box.removeEventListener("wheel", onWheel); src.unmount(); loupe.remove(); live.remove(); },
+      destroy() { document.removeEventListener("keydown", onKey); box.removeEventListener("wheel", onWheel); src.unmount(); loupe.remove(); if (own) live.remove(); },
     };
   }
 

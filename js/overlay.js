@@ -5,12 +5,13 @@
 //
 // container  element the frame lies over (the host is appended to it, absolutely positioned over all of it)
 // state      saved state to start from (see DEFAULTS and CONTRIBUTING.md); unknown keys are ignored
-// size()     optional: returns { W, H }, the drawing size in CSS px (default: the container's client size)
+// size()     optional: returns { W, H }, the drawing size in CSS px (default: the container's client size, or the viewport's when fixed)
 // fixed      true to pin the host to the viewport (an extension over any page) instead of the container
 // onRender(info)  after every drawing: { frame, unitPx, W, H, state, dpr }
 // onCommit(state) when a drag, a key or set() has settled: the moment to save
 // onHide(), onShow()  when Esc hides the frame and when it comes back
 // tools      optional host tools for the strip's toolbar: { measure, loupe }, each { name, icon, on(), items } (see CONTRIBUTING.md)
+// frameTools optional ids of host tools ("measure", "loupe") to show in the frame's own corner toolbar too (the extension's)
 (function (root) {
   "use strict";
   const C = root.PhiCore, G = root.PhiGolden;
@@ -153,7 +154,9 @@
     const container = o.container;
     if (!container) throw new Error("PhiOverlay.create needs a container element.");
     const S = Object.assign({}, DEFAULTS, pick(o.state));
-    const size = o.size || (() => ({ W: container.clientWidth, H: container.clientHeight }));
+    // I20: a fixed host covers the viewport, so its drawing size is the viewport's (without scrollbars), whatever the container is
+    const viewport = () => { const d = document.documentElement; return { W: (d && d.clientWidth) || root.innerWidth, H: (d && d.clientHeight) || root.innerHeight }; };
+    const size = o.size || (o.fixed ? viewport : () => ({ W: container.clientWidth, H: container.clientHeight }));
     let lg = null, W = 1, H = 1, drag = null, version = 0, snap = null, refocus = null, ghost = null;
     let targets = { points: [], segs: [], circles: [] };   // what a measuring click may snap to: the frame's corners, edges and marks
     const coarse = () => !!(root.matchMedia && root.matchMedia("(pointer:coarse)").matches);
@@ -168,9 +171,12 @@
     const pin = () => { host.style.cssText = "all:initial!important;position:" + (o.fixed ? "fixed" : "absolute") + "!important;inset:0!important;display:" + (shown ? "block" : "none") + "!important;pointer-events:none!important;z-index:" + (o.fixed ? 2147483646 : 2) + "!important"; };
     pin();
     const shadow = host.attachShadow({ mode: "closed" });
+    // a constructed sheet where the browser allows it; a <style> where it doesn't (some content-script worlds refuse adopted sheets)
+    let adopted = false;
     if ("adoptedStyleSheets" in shadow && typeof CSSStyleSheet === "function" && "replaceSync" in CSSStyleSheet.prototype) {
-      const sheet = new CSSStyleSheet(); sheet.replaceSync(CSS); shadow.adoptedStyleSheets = [sheet];
-    } else { const st = document.createElement("style"); st.textContent = CSS; shadow.appendChild(st); }
+      try { const sheet = new CSSStyleSheet(); sheet.replaceSync(CSS); shadow.adoptedStyleSheets = [sheet]; adopted = true; } catch (e) { adopted = false; }
+    }
+    if (!adopted) { const st = document.createElement("style"); st.textContent = CSS; shadow.appendChild(st); }
     const svg = el("svg", { class: "cv" }, shadow);
     const g = el("g", { class: "ov", tabindex: "0", role: "group", "aria-roledescription": "measuring frame" }, svg);
     const ui = document.createElement("div"); ui.className = "ui"; shadow.appendChild(ui);
@@ -555,6 +561,7 @@
       gangle: '<g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M12 3v9l-6.6 6.4"/><path d="M12 7.2a4.8 4.8 0 1 1-3.2 8.4"/></g>',
       loupe: '<g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6" stroke-linecap="round"/></g>',
       min: '<rect x="1.5" y="8" width="21" height="8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 8v8M15.5 8v8" stroke="currentColor"/>',
+      grip: '<g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g>',
       restore: '<rect x="2.5" y="6" width="19" height="11.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M14.2 6v11.7" stroke="currentColor"/>',
     };
     const dpr = () => root.devicePixelRatio || 1;
@@ -625,8 +632,13 @@
       ...figTools,
       T.loupe && Object.assign({ id: "loupe", icon: "loupe" }, T.loupe),
     ].filter(Boolean);
-    nStrip = tools.length + 1;
+    nStrip = tools.length + 2;
     function toggleStrip() { set(S.shape === "frame" ? { shape: "h" } : { shape: "frame" }); }
+    // I22: a grip at the head of a strip's toolbar. Drag it to move the strip; click it (or Enter) to turn the strip between lying and
+    // standing; Shift and the arrow keys move it by 10 px. The strip keeps its start and its length.
+    function turnStrip() { if (S.shape === "frame") return; set({ shape: S.shape === "h" ? "v" : "h" }); say(S.shape === "h" ? "Strip lying horizontal." : "Strip standing vertical."); }
+    const grip = { id: "grip", icon: "grip", run: turnStrip, grip: true,
+      get name() { return S.shape === "v" ? "Grip: drag to move, click to lay the strip flat" : "Grip: drag to move, click to stand the strip upright"; } };
     const minimize = { id: "min", name: "Minimize to a strip", icon: "min", run: () => { toggleStrip(); focusIn(railStrip, "restore"); } };
     const restore = { id: "restore", name: "Back to the golden frame", icon: "restore", run: () => { toggleStrip(); focusIn(railFrame, "min"); } };
 
@@ -671,15 +683,36 @@
       menus[tool.id] = { el: m, refresh: () => fns.forEach((f) => f()) };
     }
 
+    // a toolbar symbol from the fixed ICON strings above, parsed as SVG (no innerHTML, so nothing from the page could ever be read as markup)
+    function icon(body) {
+      const d = new DOMParser().parseFromString('<svg xmlns="' + NS + '" viewBox="0 0 24 24" aria-hidden="true">' + body + "</svg>", "image/svg+xml");
+      return document.importNode(d.documentElement, true);
+    }
     // rails: a row of buttons with one tab stop and arrow-key movement
     function buildRail(label, entries) {
       const r = mk("div", "rail"); r.hidden = true; r.setAttribute("role", "toolbar"); r.setAttribute("aria-label", label);
       const btns = entries.map((tool, i) => {
         const b = mk("button", "tb"); b.type = "button"; b.tabIndex = i === 0 ? 0 : -1; b.setAttribute("data-tool", tool.id);
-        if (tool.sym) b.append(mk("span", "", tool.sym)); else { const holder = mk("span"); holder.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[tool.icon || "look"] + "</svg>"; b.append(holder.firstChild); }
+        if (tool.sym) b.append(mk("span", "", tool.sym)); else b.append(icon(ICON[tool.icon || "look"]));
         const tip = mk("span", "tip"); tip.setAttribute("aria-hidden", "true"); b.append(tip);
         if (tool.items) { b.setAttribute("aria-haspopup", "dialog"); b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "pc-m-" + tool.id); }
-        b.addEventListener("click", () => { if (tool.items) (menuOpen && menuOpen.tool === tool ? closeMenu(true) : openMenu(tool, b)); else tool.run(); });
+        b.addEventListener("click", () => { if (tool.grip && gripDrag && gripDrag.moved) { gripDrag = null; return; } if (tool.items) (menuOpen && menuOpen.tool === tool ? closeMenu(true) : openMenu(tool, b)); else tool.run(); });
+        if (tool.grip) {
+          b.style.cursor = "move"; b.style.touchAction = "none";
+          b.addEventListener("pointerdown", (e) => {
+            if (e.button > 0) return; closeMenu(false);
+            gripDrag = { id: e.pointerId, cx: e.clientX, cy: e.clientY, x: S.x, y: S.y, moved: false };
+            try { b.setPointerCapture(e.pointerId); } catch (_) { /* capture is a nicety */ }
+          });
+          b.addEventListener("pointermove", (e) => {
+            if (!gripDrag || e.pointerId !== gripDrag.id) return;
+            const hb = host.getBoundingClientRect(), k = W / (hb.width || W), dx = (e.clientX - gripDrag.cx) * k, dy = (e.clientY - gripDrag.cy) * k;
+            if (!gripDrag.moved && Math.hypot(dx, dy) < 4) return;
+            gripDrag.moved = true; S.x = gripDrag.x + dx / W; S.y = gripDrag.y + dy / H; keepIn(); render();
+          });
+          const gripEnd = (e) => { if (gripDrag && e.pointerId === gripDrag.id) { if (gripDrag.moved) commit(); else gripDrag = null; } };
+          b.addEventListener("pointerup", gripEnd); b.addEventListener("pointercancel", (e) => { gripEnd(e); gripDrag = null; });
+        }
         r.append(b); return { tool, b, tip };
       });
       r.addEventListener("focusin", (e) => { for (const x of btns) x.b.tabIndex = x.b === e.target ? 0 : -1; });
@@ -688,6 +721,8 @@
         const i = btns.findIndex((x) => x.b === e.target); if (i < 0) return;
         const k = e.key, n = btns.length; let j = -1;
         if (k === "ArrowRight" || k === "ArrowDown") j = (i + 1) % n; else if (k === "ArrowLeft" || k === "ArrowUp") j = (i + n - 1) % n; else if (k === "Home") j = 0; else if (k === "End") j = n - 1;
+        const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+        if (btns[i].tool.grip && e.shiftKey && mv) { e.preventDefault(); e.stopPropagation(); S.x += mv[0] * 10 / W; S.y += mv[1] * 10 / H; keepIn(); render(); commit(); return; }
         if (j >= 0) { e.preventDefault(); e.stopPropagation(); btns[j].b.focus({ preventScroll: true }); }
         else if (k === "Escape") { e.preventDefault(); e.stopPropagation(); if (menuOpen) closeMenu(true); else hide(); }
         else if (k === "m" || k === "M") { e.preventDefault(); e.stopPropagation(); toggleStrip(); }
@@ -695,8 +730,9 @@
       ui.appendChild(r);
       return { el: r, btns };
     }
-    const railStrip = buildRail("Phi Checker strip tools", tools.concat([restore]));
-    const railFrame = buildRail("Phi Checker frame tools", [tools.find((t) => t.id === "size"), minimize]);
+    let gripDrag = null;
+    const railStrip = buildRail("Phi Checker strip tools", [grip].concat(tools, [restore]));
+    const railFrame = buildRail("Phi Checker frame tools", [tools.find((t) => t.id === "size")].concat((o.frameTools || []).map((id) => tools.find((t) => t.id === id)).filter(Boolean), [minimize]));
     for (const k in menus) ui.appendChild(menus[k].el);
     function focusIn(rail, id) { const x = rail.btns.find((y) => y.tool.id === id); if (x) x.b.focus({ preventScroll: true }); }
 
@@ -741,7 +777,8 @@
     function syncUI(f) {
       const strip = S.shape !== "frame", c = cell(), l = layout();
       railStrip.el.hidden = !strip;
-      railFrame.el.hidden = strip || !(f.w >= 140 && f.h >= 56);
+      const nF = railFrame.btns.length;
+      railFrame.el.hidden = strip || !(f.w >= Math.max(140, nF * c + 24) && f.h >= 56);
       if (strip) {
         const horiz = S.shape === "h", st = railStrip.el.style, per = Math.ceil(nStrip / l.L);
         st.left = (horiz ? f.x + f.w + GAP : (l.L === 1 ? f.x + (STRIP - c) / 2 : f.x)) + "px";
@@ -755,7 +792,7 @@
           if (horiz && bx > W - 90) x.b.setAttribute("data-al", "r"); else if (horiz && bx < 90) x.b.setAttribute("data-al", "l"); else x.b.removeAttribute("data-al");
         });
       } else if (!railFrame.el.hidden) {
-        const st = railFrame.el.style; st.left = (f.x + f.w - 8 - 2 * c) + "px"; st.top = (f.y + 8) + "px"; st.width = 2 * c + "px"; st.height = c + "px"; st.flexDirection = "row";
+        const st = railFrame.el.style; st.left = (f.x + f.w - 8 - nF * c) + "px"; st.top = (f.y + 8) + "px"; st.width = nF * c + "px"; st.height = c + "px"; st.flexDirection = "row";
         railFrame.el.setAttribute("data-tip", "below"); railFrame.el.setAttribute("aria-orientation", "horizontal");
         railFrame.btns.forEach((x) => { x.b.style.width = x.b.style.height = c + "px"; x.b.removeAttribute("data-al"); });
       }

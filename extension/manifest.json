@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Phi Checker · Golden Calipers",
+  "short_name": "Phi Checker",
+  "version": "0.12.0",
+  "description": "Measure anything on a web page in powers of the golden ratio: a golden frame, a sliding scale, measuring clicks and a magnifier.",
+  "homepage_url": "https://sacred-geometry.github.io/phi-checker/",
+  "permissions": ["activeTab", "scripting"],
+  "action": {
+    "default_title": "Phi Checker: show or hide the golden frame",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png" }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+P" },
+      "description": "Show or hide the golden frame"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"],
+    "type": "module"
+  },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  },
+  "minimum_chrome_version": "121",
+  "browser_specific_settings": {
+    "gecko": { "id": "phi-checker@sacred-geometry.github.io", "strict_min_version": "121.0", "data_collection_permissions": { "required": ["none"] } }
+  }
+}

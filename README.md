@@ -12,7 +12,8 @@ By Giacomo Aureo. Part of the Sacred Geometry pages with [Golden Section](https:
 
 - `index.html`, `css/`, `js/`: the explanation and demo page, with the instrument drawn over a temple front. Static files, no build step.
 - `tools/validate.mjs`: checks the page and fails on any outside request. It runs on every push and pull request.
-- Planned: a browser extension (Chromium browsers and Firefox from one Manifest V3 folder), an offline web app and a desktop overlay app, all built from this repo and running the same core files.
+- `extension/`: the browser extension, one Manifest V3 folder for Chromium browsers (Chrome, Edge, Brave) and Firefox, running the same core files. It asks only for `activeTab` and `scripting`. Until the stores list it, install it by hand: see [extension/README.md](extension/README.md).
+- Planned: an offline web app and a desktop overlay app, built from this repo and running the same core files.
 
 ## Run it
 
