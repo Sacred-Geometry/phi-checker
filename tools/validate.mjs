@@ -476,7 +476,8 @@ const DESKTOP_CRATES = new Set(['tauri', 'tauri-build', 'tauri-plugin-global-sho
   for (const [f, src] of Object.entries(text)) {
     if (!f.startsWith('desktop/') || !/\.(js|rs)$/.test(f) || f.startsWith('desktop/app/js/')) continue;
     const code = src.replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1');
-    for (const u of code.matchAll(/["'`](https?:\/\/[^"'`]*)/g)) if (u[1] !== 'http://www.w3.org/2000/svg') bad(`${f}: names an outside address (${u[1]}).`);
+    const privacyUrl = 'https://sacred-geometry.github.io/phi-checker/privacy.html'; // the tray's privacy item opens it; the app does not fetch it (I68)
+    for (const u of code.matchAll(/["'`](https?:\/\/[^"'`]*)/g)) if (u[1] !== 'http://www.w3.org/2000/svg' && !(f === 'desktop/src-tauri/src/main.rs' && u[1] === privacyUrl)) bad(`${f}: names an outside address (${u[1]}).`);
     if (/\beval\s*\(|new\s+Function\s*\(|\bsetTimeout\s*\(\s*["'`]/.test(code)) bad(`${f}: runs code from a string.`);
   }
   if (!quiet && c) console.log(`desktop: CSP with IPC only, no updater, crates ${[...DESKTOP_CRATES].join(', ')}; ${DESKTOP.length} shared files match js/`);

@@ -36,6 +36,7 @@ if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches
 fetch("data/install.json").then((r) => r.json()).then((d) => {
   const zip = $("ext-zip"); if (zip && d.extensionZip) zip.href = d.extensionZip;
   document.querySelectorAll("a[data-releases]").forEach((a) => { if (d.releases) a.href = d.releases; });
+  document.querySelectorAll("a[data-desktop]").forEach((a) => { const u = d.desktop && d.desktop[a.dataset.desktop]; if (typeof u === "string" && /^https:\/\//.test(u)) a.href = u; });
   const names = { chrome: "Add to Chrome", edge: "Add to Edge", firefox: "Add to Firefox" }, box = $("ext-stores"), any = [];
   for (const k of Object.keys(names)) if (d.stores && typeof d.stores[k] === "string" && /^https:\/\//.test(d.stores[k])) {
     const a = document.createElement("a"); a.className = "btn primary"; a.href = d.stores[k]; a.target = "_blank"; a.rel = "noopener"; a.textContent = names[k]; box.append(a); any.push(k);

@@ -31,8 +31,10 @@
 
   function open() {
     return new Promise((res, rej) => {
-      const r = root.indexedDB.open(DB, 1);
-      r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+      // No version number: a new database starts at version 1 and gets the store; an existing one opens at the version it has,
+      // so a later schema bump can't fail here with VersionError (I65). The store is created only when it is missing.
+      const r = root.indexedDB.open(DB);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE); };
       r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
     });
   }
