@@ -1,7 +1,7 @@
 // Phi Checker overlay: the golden-rectangle frame, drawn in its own closed shadow root so page styles can't reach it.
 // Needs js/phi-core.js loaded first. The demo page uses it now; the extension and the desktop app will run the same file.
 //
-//   const ov = PhiOverlay.create({ container, state, size, fixed, onRender, onCommit, onHide, onShow });
+//   const ov = PhiOverlay.create({ container, state, size, fixed, tools, onRender, onCommit, onHide, onShow });
 //
 // container  element the frame lies over (the host is appended to it, absolutely positioned over all of it)
 // state      saved state to start from (see DEFAULTS and CONTRIBUTING.md); unknown keys are ignored
@@ -10,6 +10,7 @@
 // onRender(info)  after every drawing: { frame, unitPx, W, H, state, dpr }
 // onCommit(state) when a drag, a key or set() has settled: the moment to save
 // onHide(), onShow()  when Esc hides the frame and when it comes back
+// tools      optional host tools for the strip's toolbar: { measure, loupe }, each { name, icon, on(), items } (see CONTRIBUTING.md)
 (function (root) {
   "use strict";
   const C = root.PhiCore;
@@ -22,15 +23,21 @@
   const KEEP = 24;                        // px of the frame that always stay inside the container
   const MINMARK = 6;                      // px: the nearest a mark may lie to the start of its edge
   const STRIP = 30;                       // thickness of a strip, px
+  const CELL = 30, CELL_TOUCH = 44;       // a toolbar button, px (larger on a touch screen)
+  const GAP = 26;                         // between the end of the measured edge and the toolbar, px
+  const MARGIN = 6;                       // a strip and its toolbar keep this far inside the container
+  const PAD = 34;                         // room for the labels outside a strip's long edges
+  const MINLEN = 100;                     // the shortest a strip is made before its toolbar wraps to more lines
+  const SCREEN_CHECK = "https://sacred-geometry.github.io/YinYangGenerator/";
 
   // Colors are the page's palette, named --pc-* so a host page's own custom properties can't collide.
-  const LIGHT = "--pc-gold:#a8741a;--pc-gold2:#835809;--pc-one:#2f6db3;--pc-surface:#fffdf8;--pc-violet:#7a4fb0;--pc-teal:#1f7a74;--pc-focus:#2c6694";
-  const DARK = "--pc-gold:#e0b35a;--pc-gold2:#e9c477;--pc-one:#86b6ec;--pc-surface:#1a1815;--pc-violet:#b89be6;--pc-teal:#6cc5bd;--pc-focus:#7db7e3";
+  const LIGHT = "--pc-gold:#a8741a;--pc-gold2:#835809;--pc-one:#2f6db3;--pc-surface:#fffdf8;--pc-violet:#7a4fb0;--pc-teal:#1f7a74;--pc-focus:#2c6694;--pc-ink:#1f1c17;--pc-muted:#6b6357;--pc-line:#e2dacb;--pc-bg:#f7f3ea";
+  const DARK = "--pc-gold:#e0b35a;--pc-gold2:#e9c477;--pc-one:#86b6ec;--pc-surface:#1a1815;--pc-violet:#b89be6;--pc-teal:#6cc5bd;--pc-focus:#7db7e3;--pc-ink:#eee7d7;--pc-muted:#a69d8b;--pc-line:#36312a;--pc-bg:#11100e";
   const CSS = `
 :host{${LIGHT};--pc-serif:"Iowan Old Style","Palatino Linotype",Palatino,"URW Palladio L",P052,"Book Antiqua",Georgia,serif}
 @media (prefers-color-scheme:dark){:host(:not([data-theme=light])){${DARK}}}
 :host([data-theme=dark]){${DARK}}
-svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;-webkit-user-select:none;user-select:none}
+.cv{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;-webkit-user-select:none;user-select:none}
 .ov{outline:none}
 .ov-fill{fill:var(--pc-gold)}
 .ov-edge{fill:none;stroke:var(--pc-gold2);stroke-width:1.25}
@@ -57,7 +64,51 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
 .ov-ring.base{stroke-width:1.6}
 .ov-tri{fill:none;stroke:var(--pc-teal);stroke-width:1.2}
 .ov-spiral{fill:none;stroke:var(--pc-gold2);stroke-width:1.6}
-.ov-sq{fill:none;stroke:var(--pc-gold);stroke-width:.6;opacity:.7}`;
+.ov-sq{fill:none;stroke:var(--pc-gold);stroke-width:.6;opacity:.7}
+.ov-tickhit{stroke:transparent;stroke-width:12;pointer-events:stroke}
+.pass .ov-tickhit{pointer-events:none}
+.ov-eg{outline:none}
+.ov-egl{fill:none;stroke:var(--pc-focus);stroke-width:3;opacity:0;pointer-events:none}
+.ov-eg:focus-visible .ov-egl{opacity:.85}
+.ov-tip{font:600 12px var(--pc-serif);fill:var(--pc-ink);paint-order:stroke;stroke:var(--pc-surface);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.ui{position:absolute;inset:0;overflow:hidden;pointer-events:none;font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;color:var(--pc-ink)}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.rail{position:absolute;display:flex;flex-wrap:wrap;pointer-events:auto;background:var(--pc-surface);border-radius:6px;box-shadow:0 0 0 1px var(--pc-gold2),0 2px 8px rgba(60,45,20,.2);touch-action:manipulation}
+.rail[hidden]{display:none}
+.tb{all:unset;box-sizing:border-box;position:relative;display:flex;align-items:center;justify-content:center;flex:none;color:var(--pc-gold2);font:600 17px/1 var(--pc-serif);cursor:pointer;border-radius:5px;-webkit-tap-highlight-color:transparent}
+.tb svg{display:block;width:18px;height:18px}
+.tb span{display:block;line-height:1}
+.tb:hover{background:rgba(168,116,26,.14)}
+.tb[data-on]{background:rgba(168,116,26,.18);box-shadow:inset 0 -2px 0 var(--pc-gold2)}
+.tb[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--pc-gold2)}
+.tb:focus-visible{outline:2px solid var(--pc-focus);outline-offset:-3px}
+.tip{position:absolute;white-space:nowrap;background:var(--pc-ink);color:var(--pc-bg);font:500 12px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:5px 8px;border-radius:5px;pointer-events:none;opacity:0;transition:opacity .15s;z-index:3}
+.tb:hover .tip,.tb:focus-visible .tip{opacity:1}
+.tb[aria-expanded=true] .tip{opacity:0}
+.rail[data-tip=below] .tip{top:calc(100% + 7px);left:50%;transform:translateX(-50%)}
+.rail[data-tip=above] .tip{bottom:calc(100% + 7px);left:50%;transform:translateX(-50%)}
+.rail[data-tip=right] .tip{left:calc(100% + 7px);top:50%;transform:translateY(-50%)}
+.rail[data-tip=left] .tip{right:calc(100% + 7px);top:50%;transform:translateY(-50%)}
+.tb[data-al=l] .tip{left:0;transform:none}
+.tb[data-al=r] .tip{left:auto;right:0;transform:none}
+.menu{position:absolute;pointer-events:auto;box-sizing:border-box;overflow:auto;background:var(--pc-surface);color:var(--pc-ink);border-radius:10px;box-shadow:0 0 0 1px var(--pc-gold2),0 6px 22px rgba(60,45,20,.25);padding:10px 12px;z-index:4}
+.menu[hidden]{display:none}
+.menu h3{font:600 14px/1.3 var(--pc-serif);margin:0 0 6px;color:var(--pc-gold2)}
+.menu .it{margin:6px 0}
+.menu label{display:flex;align-items:center;gap:8px;min-height:30px;cursor:pointer}
+.menu input[type=checkbox]{width:17px;height:17px;accent-color:var(--pc-gold);margin:0}
+.menu input[type=range]{flex:1;min-width:80px;accent-color:var(--pc-gold)}
+.menu .cap{font-weight:600;color:var(--pc-ink);margin:0 0 3px}
+.menu .chips{display:flex;flex-wrap:wrap;gap:5px}
+.menu .chip{all:unset;box-sizing:border-box;min-height:30px;min-width:36px;padding:0 10px;display:inline-grid;place-items:center;border-radius:999px;border:1px solid var(--pc-line);background:var(--pc-bg);color:var(--pc-ink);font-weight:600;cursor:pointer}
+.menu .chip[aria-pressed=true]{background:var(--pc-gold);border-color:var(--pc-gold);color:var(--pc-bg)}
+.menu .chip:focus-visible,.menu input:focus-visible,.menu a:focus-visible{outline:2px solid var(--pc-focus);outline-offset:2px}
+.menu .note{color:var(--pc-muted);font-size:12px;margin:6px 0 0}
+.menu .read{margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
+.menu .read li{margin:2px 0}
+.menu a{color:var(--pc-focus)}
+@media(pointer:coarse){.menu label,.menu .chip{min-height:40px}.menu input[type=checkbox]{width:22px;height:22px}}
+@media(prefers-reduced-motion:reduce){.tip{transition:none}}`;
 
   function el(tag, a, parent) { const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (parent) parent.appendChild(n); return n; }
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -98,6 +149,9 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
     const size = o.size || (() => ({ W: container.clientWidth, H: container.clientHeight }));
     let lg = null, W = 1, H = 1, drag = null, version = 0, snap = null, refocus = null, ghost = null;
     const coarse = () => !!(root.matchMedia && root.matchMedia("(pointer:coarse)").matches);
+    const cell = () => (coarse() ? CELL_TOUCH : CELL);
+    let tipKey = null, tips = {}, tg = null, menuOpen = null, nStrip = 0;
+    const edgeAt = {};                      // the mark each edge's keyboard reader stands on, kept across drawings
 
     const host = document.createElement("div");
     host.setAttribute("data-phi-checker", "");
@@ -109,15 +163,24 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
     if ("adoptedStyleSheets" in shadow && typeof CSSStyleSheet === "function" && "replaceSync" in CSSStyleSheet.prototype) {
       const sheet = new CSSStyleSheet(); sheet.replaceSync(CSS); shadow.adoptedStyleSheets = [sheet];
     } else { const st = document.createElement("style"); st.textContent = CSS; shadow.appendChild(st); }
-    const svg = el("svg", {}, shadow);
+    const svg = el("svg", { class: "cv" }, shadow);
     const g = el("g", { class: "ov", tabindex: "0", role: "group", "aria-roledescription": "measuring frame" }, svg);
+    const ui = document.createElement("div"); ui.className = "ui"; shadow.appendChild(ui);
     container.appendChild(host);
 
     // ---------- geometry ----------
+    // A strip is its measured length plus a toolbar at its end. The toolbar wraps to 2 or 3 lines when the container is short,
+    // and the length is held to what fits (I9: a vertical strip no longer runs past the bottom).
+    function layout() {
+      const horiz = S.shape === "h", A = (horiz ? W : H - 12) - 2 * MARGIN, c = cell();   // a vertical strip also leaves 12 px above its top end for the label and handle
+      let L = 1; while (L < 3 && A - Math.ceil(nStrip / L) * c - GAP < MINLEN) L++;
+      const rail = Math.ceil(nStrip / L) * c, avail = Math.max(40, A - rail - GAP);
+      return { L, rail, c, avail, len: clamp(S.w * W, Math.min(60, avail), avail) };
+    }
     function frame() {
       const x = S.x * W, y = S.y * H, w = S.w * W;
-      if (S.shape === "h") return { x, y, w, h: STRIP };
-      if (S.shape === "v") return { x, y, w: STRIP, h: Math.min(H * 0.92, w) };
+      if (S.shape === "h") return { x, y, w: layout().len, h: STRIP };
+      if (S.shape === "v") return { x, y, w: STRIP, h: layout().len };
       return { x, y, w, h: S.h ? S.h * H : w / PHI };
     }
     // the unit (the length called 1) in px: the frame's short side, or φ of a strip's length, times Φ^unit
@@ -137,12 +200,21 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
     // keep at least KEEP px of the frame inside the container
     function keepIn() {
       const f = frame();
-      S.x = clamp(f.x, KEEP - f.w, W - KEEP) / W;
-      S.y = clamp(f.y, KEEP - f.h, H - KEEP) / H;
+      if (S.shape === "frame") {
+        S.x = clamp(f.x, KEEP - f.w, W - KEEP) / W;
+        S.y = clamp(f.y, KEEP - f.h, H - KEEP) / H;
+        return;
+      }
+      // a strip stays whole inside the container: its measured length, its toolbar and the room for its labels
+      const l = layout(), horiz = S.shape === "h", cross = Math.max(STRIP, l.L * l.c);
+      const bw = horiz ? f.w + GAP + l.rail : cross, bh = horiz ? cross : f.h + GAP + l.rail;
+      const px = horiz ? MARGIN : MARGIN + PAD, py = horiz ? MARGIN + PAD : MARGIN + 12;
+      S.x = clamp(f.x, px, Math.max(px, W - px - bw)) / W;
+      S.y = clamp(f.y, py, Math.max(py, H - py - bh)) / H;
     }
 
-    // marks along a side: from (x0, y0) in direction (dx, dy), edge length len, outward normal (nx, ny)
-    function sideMarks(x0, y0, dx, dy, len, nx, ny, u, handle) {
+    // marks along a side: from (x0, y0) in direction (dx, dy), edge length len, outward normal (nx, ny); id and name say which edge
+    function sideMarks(x0, y0, dx, dy, len, nx, ny, u, handle, id, name) {
       const lo = S.more ? UNIT_MIN : -2, hi = S.more ? UNIT_MAX : 1;
       const list = C.marks(u, len, lo, hi, MINMARK);
       // I13: a label is drawn only where it clears the ones already placed (the 1 first, then the nearest powers); every tick stays
@@ -150,11 +222,17 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
       for (const m of list.slice().sort((a, b) => Math.abs(a.n) - Math.abs(b.n) || b.n - a.n)) {
         if (placed.every((d) => Math.abs(d - m.d) >= gap)) { placed.push(m.d); show.add(m.n); }
       }
+      const reads = [];
       for (const m of list) {
-        const px = x0 + dx * m.d, py = y0 + dy * m.d, one = m.n === 0, t = one ? 11 : 7;
+        const px = x0 + dx * m.d, py = y0 + dy * m.d, one = m.n === 0, t = one ? 11 : 7, key = id + ":" + m.n;
         // Extend phi marks: only the measured edge (where the 1 slides) runs on, square to it, across the whole drawing
         if (S.ext && handle) el("line", { x1: nx ? 0 : px, y1: ny ? 0 : py, x2: nx ? W : px, y2: ny ? H : py, class: "ov-ext" }, g);
         el("line", { x1: px, y1: py, x2: px + nx * t, y2: py + ny * t, class: "ov-tick" + (one ? " one" : "") }, g);
+        // I16: every tick, labeled or skipped, tells what it is on hover; the edge's reader below does the same from the keyboard
+        const txt = m.label + (one ? "" : " = " + C.value(m.n).toFixed(4)) + " · " + m.d.toFixed(1) + " px";
+        tips[key] = { x: px, y: py, nx, ny, t, text: txt };
+        reads.push({ key, say: C.spoken(m.n) + ", " + m.d.toFixed(1) + " pixels from the start of the " + name + " edge" + (one ? "" : ", " + C.value(m.n).toFixed(4) + " times the 1") });
+        el("line", { x1: px, y1: py, x2: px + nx * (t + 12), y2: py + ny * (t + 12), class: "ov-tickhit", "data-tip": key }, g);
         if (!show.has(m.n)) continue;
         const tx = el("text", { x: px + nx * (t + 9), y: py + ny * (t + 9) + 4, "text-anchor": nx < 0 ? "end" : nx > 0 ? "start" : "middle", class: "ov-lab" + (one ? " one" : "") }, lg);
         tx.textContent = m.label;
@@ -167,17 +245,48 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
           if (coarse()) el("circle", { cx: hx, cy: hy, r: 22, class: "ov-hit", "data-h": "one", "data-ax": ax }, g);   // a finger-sized target (I12)
           const hd = el("circle", { cx: hx, cy: hy, r: 7, class: "ov-one" + (dy ? " v" : ""), "data-h": "one", "data-ax": ax, tabindex: "0", role: "slider",
             "aria-label": "The 1 mark, " + (dy ? "left" : "top") + " edge", "aria-orientation": dy ? "vertical" : "horizontal",
-            "aria-valuemin": UNIT_MIN, "aria-valuemax": UNIT_MAX, "aria-valuenow": S.unit, "aria-valuetext": "1 at " + C.spoken(S.unit) + ", " + u.toFixed(1) + " px. [ and ] or the arrow keys step it." }, g);
+            "aria-valuemin": unitRange(frame())[0], "aria-valuemax": unitRange(frame())[1], "aria-valuenow": S.unit, "aria-valuetext": "1 at " + C.spoken(S.unit) + ", " + u.toFixed(1) + " px. [ and ] or the arrow keys step it." }, g);
           if (refocus === ax) { refocus = null; hd.focus({ preventScroll: true }); }
         }
       }
+      if (!reads.length) return;
+      // the edge's reader: one tab stop per edge; the arrows step through its marks, showing each one's text and speaking it
+      const eg = el("g", { class: "ov-eg", tabindex: "0", role: "group", "aria-roledescription": "mark reader", "data-edge": id,
+        "aria-label": "Marks on the " + name + " edge: " + list.map((m) => m.label).join(", ") + ". Arrow keys step through them and read each." }, g);
+      el("line", { x1: x0, y1: y0, x2: x0 + dx * len, y2: y0 + dy * len, class: "ov-egl" }, eg);
+      eg.addEventListener("keydown", (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        const k = e.key, fwd = k === "ArrowRight" || k === "ArrowDown", back = k === "ArrowLeft" || k === "ArrowUp";
+        if (!(fwd || back || k === "Home" || k === "End")) return;
+        e.preventDefault(); e.stopPropagation();
+        let i = edgeAt[id] === undefined ? -1 : edgeAt[id];
+        i = k === "Home" ? 0 : k === "End" ? reads.length - 1 : clamp(i + (fwd ? 1 : -1), 0, reads.length - 1);
+        edgeAt[id] = i; tipKey = reads[i].key; showTip(); say(reads[i].say);
+      });
+      eg.addEventListener("focus", () => { if (edgeAt[id] !== undefined && reads[edgeAt[id]]) { tipKey = reads[edgeAt[id]].key; showTip(); } });
+      eg.addEventListener("blur", () => { tipKey = null; showTip(); });
     }
+    // the small text that names a tick, drawn outside the edge (inside if that would leave the container)
+    function showTip() {
+      if (!tg) return;
+      tg.replaceChildren();
+      const d = tipKey && tips[tipKey]; if (!d) return;
+      const tx = el("text", { x: 0, y: 0, class: "ov-tip" }, tg); tx.textContent = d.text;
+      let wide = d.text.length * 6.6 + 8; try { wide = tx.getBBox().width + 8; } catch (_) { /* not laid out yet: keep the estimate */ }
+      const o = d.t + 30; let x = d.x + d.nx * o, y = d.y + d.ny * o + 4, a = "middle";
+      if (d.nx) {
+        x = d.x + d.nx * (d.t + 8); a = d.nx < 0 ? "end" : "start"; y = d.y + 4;
+        if (x - (a === "end" ? wide : 0) < 4 || x + (a === "start" ? wide : 0) > W - 4) { x = d.x - d.nx * 10; a = d.nx < 0 ? "start" : "end"; }
+      } else { if (y < 14 || y > H - 8) y = d.y - d.ny * (d.t + 14) + 4; x = clamp(x, wide / 2 + 4, Math.max(wide / 2 + 4, W - wide / 2 - 4)); }
+      tx.setAttribute("x", x); tx.setAttribute("y", y); tx.setAttribute("text-anchor", a);
+    }
+    function say(text) { sr.textContent = ""; sr.textContent = text; }
 
     function label() {
       const what = S.shape === "frame" ? (S.h ? "Freed frame" : "Golden rectangle frame") : "Strip";
       return what + ", marked " + (S.unit === 0 ? "with the 1 on the short side" : "with the 1 at " + C.spoken(S.unit)) +
         ". Drag to move, pull a corner to resize" + (S.shape === "frame" ? " (Shift frees the golden shape)" : "") +
-        ". Arrow keys move it, Shift with arrows moves further, plus and minus resize, [ and ] step the 1 along the scale, Escape hides it." +
+        ". Arrow keys move it, Shift with arrows moves further, plus and minus resize, [ and ] step the 1 along the scale, M " + (S.shape === "frame" ? "minimizes it to a strip" : "brings the frame back") + ", Escape hides it." +
         " Lengths are in CSS pixels, which browser zoom and the screen change; ratios between marks do not.";
     }
 
@@ -187,10 +296,12 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
       const s = size(); W = Math.max(1, s.W); H = Math.max(1, s.H);
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
       g.replaceChildren();
+      if (S.shape !== "frame") keepIn();     // a strip stays whole inside the container, after a resize or a change of shape too
       fitUnit();
       const f = frame(), u = unitPx(f), cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+      tips = {};
       // golden overlays first, under the frame
-      if (S.circles) { const r0 = Math.min(f.w, f.h) / 2; for (let n = -4; n <= 3; n++) { const r = r0 * C.value(n); if (r > 2 && r < W * 1.2) el("circle", { cx, cy, r, class: "ov-ring" + (n === 0 ? " base" : "") }, g); } }
+      if (S.circles) { const r0 = (S.shape === "frame" ? Math.min(f.w, f.h) : Math.max(f.w, f.h) * phi) / 2; for (let n = -4; n <= 3; n++) { const r = r0 * C.value(n); if (r > 2 && r < W * 1.2) el("circle", { cx, cy, r, class: "ov-ring" + (n === 0 ? " base" : "") }, g); } }
       if (S.tri && S.shape === "frame") {
         // golden triangle: apex at the top middle, legs : base = Φ, base on the bottom edge
         const hgt = f.h, base = 2 * hgt * Math.tan(Math.PI / 10), bx = cx - base / 2;
@@ -208,12 +319,12 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
       if (S.shape === "frame") {
         // the golden cut: the square off the left and the smaller golden rectangle beside it
         if (f.w >= f.h) el("line", { x1: f.x + f.h, y1: f.y, x2: f.x + f.h, y2: f.y + f.h, class: "ov-sq" }, g);
-        sideMarks(f.x, f.y, 1, 0, f.w, 0, -1, u, true);                 // top, left to right
-        sideMarks(f.x + f.w, f.y, 0, 1, f.h, 1, 0, u, false);           // right, top to bottom
-        sideMarks(f.x + f.w, f.y + f.h, -1, 0, f.w, 0, 1, u, false);    // bottom, right to left
-        sideMarks(f.x, f.y + f.h, 0, -1, f.h, -1, 0, u, true);          // left, bottom to top
-      } else if (S.shape === "h") { sideMarks(f.x, f.y, 1, 0, f.w, 0, -1, u, true); sideMarks(f.x, f.y + f.h, 1, 0, f.w, 0, 1, u, false); }
-      else { sideMarks(f.x, f.y + f.h, 0, -1, f.h, -1, 0, u, true); sideMarks(f.x + f.w, f.y + f.h, 0, -1, f.h, 1, 0, u, false); }
+        sideMarks(f.x, f.y, 1, 0, f.w, 0, -1, u, true, "top", "top");                    // top, left to right
+        sideMarks(f.x + f.w, f.y, 0, 1, f.h, 1, 0, u, false, "right", "right");          // right, top to bottom
+        sideMarks(f.x + f.w, f.y + f.h, -1, 0, f.w, 0, 1, u, false, "bottom", "bottom"); // bottom, right to left
+        sideMarks(f.x, f.y + f.h, 0, -1, f.h, -1, 0, u, true, "left", "left");           // left, bottom to top
+      } else if (S.shape === "h") { sideMarks(f.x, f.y, 1, 0, f.w, 0, -1, u, true, "top", "top"); sideMarks(f.x, f.y + f.h, 1, 0, f.w, 0, 1, u, false, "bottom", "bottom"); }
+      else { sideMarks(f.x, f.y + f.h, 0, -1, f.h, -1, 0, u, true, "left", "left"); sideMarks(f.x + f.w, f.y + f.h, 0, -1, f.h, 1, 0, u, false, "right", "right"); }
       // the scale's name, when the steps are expanded
       if (S.more && f.w > 150 && f.h > 44) { const cap = el("text", { x: f.x + 10, y: f.y + 18, class: "ov-cap" }, lg); cap.textContent = "Powers of φ · 1 at " + C.label(S.unit); }
       // corner handles
@@ -221,15 +332,20 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
       for (const [hx, hy, k] of cs) if (coarse()) el("rect", { x: hx - 22, y: hy - 22, width: 44, height: 44, class: "ov-hit", "data-h": k, style: "cursor:pointer" }, g);
       for (const [hx, hy, k] of cs) el("rect", { x: hx - 6, y: hy - 6, width: 12, height: 12, rx: 2, class: "ov-h", "data-h": k, style: "cursor:" + (k === "e" ? "ew" : k === "n" ? "ns" : k === "nw" || k === "se" ? "nwse" : "nesw") + "-resize" }, g);
       if (drag && drag.h === "one" && ghost) { const gx = drag.ax === "x" ? ghost[0] : f.x, gy = drag.ax === "x" ? f.y : ghost[1]; el("circle", { cx: gx, cy: gy, r: 11, class: "ov-ghost" }, g); }
+      tg = el("g", { class: "ov-tipg" }, g); if (tipKey && !tips[tipKey]) tipKey = null; showTip();
       g.classList.toggle("dragging", !!drag);
       g.setAttribute("aria-label", label());
+      syncUI(f);
       version++;
       if (o.onRender) o.onRender({ frame: f, unitPx: u, W, H, state: get(), dpr: root.devicePixelRatio || 1 });
     }
 
     // ---------- pointer ----------
     const toLocal = (e) => { const b = svg.getBoundingClientRect(); return [(e.clientX - b.left) * W / (b.width || 1), (e.clientY - b.top) * H / (b.height || 1)]; };
+    svg.addEventListener("pointerover", (e) => { const k = e.target.getAttribute && e.target.getAttribute("data-tip"); if (k && !drag) { tipKey = k; showTip(); } });
+    svg.addEventListener("pointerout", (e) => { if (e.target.getAttribute && e.target.getAttribute("data-tip") && !(e.relatedTarget && e.relatedTarget.getAttribute && e.relatedTarget.getAttribute("data-tip"))) { tipKey = null; showTip(); } });
     svg.addEventListener("pointerdown", (e) => {
+      closeMenu();
       const h = e.target.getAttribute && e.target.getAttribute("data-h");
       if (!h || e.button > 0) return;
       e.preventDefault(); e.stopPropagation();
@@ -246,8 +362,8 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
         ghost = p;
         const base = unitPx(f) / C.value(S.unit);
         const r = unitRange(f); S.unit = clamp(Math.round(Math.log(Math.max(4, t) / base) / Math.log(PHI)), r[0], r[1]);
-      } else if (drag.h === "e") { S.w = Math.max(60, f.w + dx) / W; }
-      else if (drag.h === "n") { const nh = Math.max(60, f.h - dy); S.y = (f.y + f.h - nh) / H; S.w = nh / W; }
+      } else if (drag.h === "e") { S.w = Math.max(60, f.w + dx) / W; keepIn(); }
+      else if (drag.h === "n") { const nh = Math.max(60, f.h - dy); S.y = (f.y + f.h - nh) / H; S.w = nh / W; keepIn(); }
       else {
         // D4: a corner pull keeps the golden rectangle; Shift (or the Free switch) frees it
         const right = drag.h.includes("e"), bottom = drag.h.includes("s");
@@ -280,16 +396,215 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
       else if (k === "ArrowUp") S.y -= st / H; else if (k === "ArrowDown") S.y += st / H;
       else if (k === "+" || k === "=") { S.w *= 1.03; if (S.h) S.h *= 1.03; } else if (k === "-" || k === "_") { S.w /= 1.03; if (S.h) S.h /= 1.03; }
       else if (k === "[") S.unit = Math.max(UNIT_MIN, S.unit - 1); else if (k === "]") S.unit = Math.min(UNIT_MAX, S.unit + 1);
+      else if (k === "m" || k === "M") toggleStrip();
       else if (k === "Escape") { e.preventDefault(); e.stopPropagation(); hide(); return; }
       else hit = false;
       if (hit) { e.preventDefault(); e.stopPropagation(); keepIn(); render(); commit(); }
     });
 
+    // ---------- the toolbar of a strip: symbols that name themselves, each opening a small menu of options and switches ----------
+    // A tool is { id, name, sym | icon, on(), items }; an item is one of
+    //   { t: "switch", label, get(), set(v) }   { t: "range", label, min, max, get(), set(v), text(v) }
+    //   { t: "chips", label, opts: [[value, text]], get(), set(v) }   { t: "acts", opts: [[text, run, aria-label]] }
+    //   { t: "note", text }   { t: "read", lines() }   { t: "link", text, href }     (any item may carry when() to show or hide itself)
+    const sr = document.createElement("div"); sr.className = "sr"; sr.setAttribute("role", "status"); sr.setAttribute("aria-live", "polite"); ui.appendChild(sr);
+    const ICON = {
+      look: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" opacity=".55"/>',
+      measure: '<g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M6.7 16.6L17.3 7.4"/><path d="M5 3v4M3 5h4" stroke-linecap="round"/></g>',
+      circles: '<g fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="3.8"/></g>',
+      tri: '<path d="M12 2.5L18.2 21.5H5.8Z M5.8 21.5L15.8 13.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
+      spiral: '<path d="M2 19A12 12 0 0 1 14 7A7.4 7.4 0 0 1 21.4 14.4A4.6 4.6 0 0 1 16.8 19A2.8 2.8 0 0 1 14 16.2" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+      loupe: '<g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6" stroke-linecap="round"/></g>',
+      min: '<rect x="1.5" y="8" width="21" height="8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 8v8M15.5 8v8" stroke="currentColor"/>',
+      restore: '<rect x="2.5" y="6" width="19" height="11.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M14.2 6v11.7" stroke="currentColor"/>',
+    };
+    const dpr = () => root.devicePixelRatio || 1;
+    function readLines() {
+      const f = frame(), u = unitPx(f), out = [];
+      if (S.shape === "frame") {
+        const r = f.w / f.h, nr = C.nearest(r);
+        out.push("Frame " + f.w.toFixed(1) + " × " + f.h.toFixed(1) + " px", "Ratio " + r.toFixed(6) + (nr ? (Math.abs(nr.gap) < 1e-9 ? " = Φ" : " ≈ " + nr.label + " (" + (nr.gap >= 0 ? "+" : "") + nr.gapPercent.toFixed(2) + "%)") : ""));
+      } else out.push("Strip " + Math.max(f.w, f.h).toFixed(1) + " px long");
+      out.push(S.unit === 0 ? "1 = " + u.toFixed(1) + " px" : "1 at " + C.label(S.unit) + " = " + u.toFixed(1) + " px", dpr().toFixed(2) + " screen px per CSS px");
+      return out;
+    }
+    const goldenOnly = "Drawn on the golden rectangle: turning it on brings the frame back.";
+    const T = o.tools || {};
+    const tools = [
+      { id: "powers", name: "Powers of φ", sym: "Φ", items: [
+        { t: "switch", label: "Show more steps", get: () => S.more, set: (v) => set({ more: v }) },
+        { t: "acts", opts: [["1 ÷ Φ", () => set({ unit: S.unit - 1 }), "Move the 1 down the scale"], ["1 × Φ", () => set({ unit: S.unit + 1 }), "Move the 1 up the scale"]] },
+        { t: "note", text: "Slide the blue 1 along the top or left edge and the labels step along … φ², φ, 1, Φ, Φ², Φ³ … With the frame or the 1 focused, [ and ] step it." } ] },
+      { id: "size", name: "Size and screen", sym: "φ", items: [
+        { t: "read", lines: readLines },
+        { t: "note", text: "A CSS pixel is not a fixed length: browser zoom and the screen change it. Ratios between marks do not." },
+        { t: "chips", label: "Shape", opts: [["frame", "Golden rectangle"], ["h", "Horizontal strip"], ["v", "Vertical strip"]], get: () => S.shape, set: (v) => set({ shape: v }) },
+        { t: "switch", label: "Free corners (Shift does the same)", when: () => S.shape === "frame", get: () => S.free, set: (v) => set({ free: v }) },
+        { t: "link", text: "Check your screen's tolerance (Yin Yang Generator)", href: SCREEN_CHECK } ] },
+      { id: "look", name: "Opacity and marks", icon: "look", items: [
+        { t: "chips", label: "Presets", opts: [[100, "Solid"], [0, "See-through"]], get: () => S.op, set: (v) => set({ op: v }) },
+        { t: "range", label: "Opacity of fill and labels", min: 0, max: 100, get: () => S.op, set: (v) => set({ op: v }), text: (v) => v + "%" },
+        { t: "note", text: "Lines stay crisp. At 0 the fill is clear and the labels stay faintly visible." },
+        { t: "switch", label: "Extend phi marks", get: () => S.ext, set: (v) => set({ ext: v }) } ] },
+      T.measure && Object.assign({ id: "measure", icon: "measure" }, T.measure),
+      { id: "circles", name: "Golden circles", icon: "circles", on: () => S.circles, items: [
+        { t: "switch", label: "Golden circles", get: () => S.circles, set: (v) => set({ circles: v }) },
+        { t: "note", text: "Rings grow by Φ outward and shrink by φ inward from the center, drawn clockwise." } ] },
+      { id: "tri", name: "Golden triangles", icon: "tri", on: () => S.tri, items: [
+        { t: "switch", label: "Golden triangles and gnomons", get: () => S.tri, set: (v) => set(v ? { tri: true, shape: "frame" } : { tri: false }) },
+        { t: "note", text: goldenOnly } ] },
+      { id: "spiral", name: "Golden spiral", icon: "spiral", on: () => S.spiral, items: [
+        { t: "switch", label: "Golden spiral", get: () => S.spiral, set: (v) => set(v ? { spiral: true, shape: "frame" } : { spiral: false }) },
+        { t: "note", text: goldenOnly } ] },
+      T.loupe && Object.assign({ id: "loupe", icon: "loupe" }, T.loupe),
+    ].filter(Boolean);
+    nStrip = tools.length + 1;
+    function toggleStrip() { set(S.shape === "frame" ? { shape: "h" } : { shape: "frame" }); }
+    const minimize = { id: "min", name: "Minimize to a strip", icon: "min", run: () => { toggleStrip(); focusIn(railStrip, "restore"); } };
+    const restore = { id: "restore", name: "Back to the golden frame", icon: "restore", run: () => { toggleStrip(); focusIn(railFrame, "min"); } };
+
+    // menus: one per tool, built once and refreshed from the state
+    function mk(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+    function buildItem(it) {
+      const box = mk("div", "it"); let refresh = null;
+      if (it.t === "switch") {
+        const lab = mk("label"), cb = mk("input"); cb.type = "checkbox"; lab.append(cb, document.createTextNode(it.label)); box.append(lab);
+        cb.addEventListener("change", () => it.set(cb.checked)); refresh = () => { cb.checked = !!it.get(); };
+      } else if (it.t === "range") {
+        const lab = mk("label"), rg = mk("input"), out = mk("output"); out.setAttribute("aria-hidden", "true"); rg.type = "range"; rg.min = it.min; rg.max = it.max;
+        lab.append(document.createTextNode(it.label)); box.append(lab); const row = mk("label"); row.append(rg, out); box.append(row);
+        rg.setAttribute("aria-label", it.label);
+        rg.addEventListener("input", () => it.set(+rg.value));
+        refresh = () => { const v = it.get(); if (+rg.value !== v) rg.value = v; out.textContent = it.text(v); rg.setAttribute("aria-valuetext", it.text(v)); };
+      } else if (it.t === "chips") {
+        if (it.label) box.append(mk("p", "cap", it.label));
+        const row = mk("div", "chips"); row.setAttribute("role", "group"); row.setAttribute("aria-label", it.label || "Choices");
+        const bs = it.opts.map(([v, text]) => { const b = mk("button", "chip", text); b.type = "button"; b.addEventListener("click", () => it.set(v)); row.append(b); return [v, b]; });
+        box.append(row); refresh = () => { const cur = it.get(); for (const [v, b] of bs) b.setAttribute("aria-pressed", String(v === cur)); };
+      } else if (it.t === "acts") {
+        const row = mk("div", "chips");
+        for (const [text, run, aria] of it.opts) { const b = mk("button", "chip", text); b.type = "button"; if (aria) b.setAttribute("aria-label", aria); b.addEventListener("click", run); row.append(b); }
+        box.append(row);
+      } else if (it.t === "read") {
+        const ul = mk("ul", "read"); box.append(ul);
+        refresh = () => ul.replaceChildren(...it.lines().map((t) => mk("li", "", t)));
+      } else if (it.t === "link") {
+        const a = mk("a", "", it.text); a.href = it.href; a.target = "_blank"; a.rel = "noopener"; box.append(a);
+      } else { box.className = "note"; box.textContent = it.text; }
+      if (it.when) { const inner = refresh; refresh = () => { box.hidden = !it.when(); if (inner) inner(); }; }
+      return { node: box, refresh };
+    }
+    const menus = {};
+    for (const tool of tools) {
+      if (!tool.items) continue;
+      const m = mk("div", "menu"); m.hidden = true; m.id = "pc-m-" + tool.id; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", tool.name);
+      m.append(mk("h3", "", tool.name));
+      const fns = []; for (const it of tool.items) { const b = buildItem(it); m.append(b.node); if (b.refresh) fns.push(b.refresh); }
+      m.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenu(true); } });
+      menus[tool.id] = { el: m, refresh: () => fns.forEach((f) => f()) };
+    }
+
+    // rails: a row of buttons with one tab stop and arrow-key movement
+    function buildRail(label, entries) {
+      const r = mk("div", "rail"); r.hidden = true; r.setAttribute("role", "toolbar"); r.setAttribute("aria-label", label);
+      const btns = entries.map((tool, i) => {
+        const b = mk("button", "tb"); b.type = "button"; b.tabIndex = i === 0 ? 0 : -1; b.setAttribute("data-tool", tool.id);
+        if (tool.sym) b.append(mk("span", "", tool.sym)); else { const holder = mk("span"); holder.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[tool.icon || "look"] + "</svg>"; b.append(holder.firstChild); }
+        const tip = mk("span", "tip"); tip.setAttribute("aria-hidden", "true"); b.append(tip);
+        if (tool.items) { b.setAttribute("aria-haspopup", "dialog"); b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "pc-m-" + tool.id); }
+        b.addEventListener("click", () => { if (tool.items) (menuOpen && menuOpen.tool === tool ? closeMenu(true) : openMenu(tool, b)); else tool.run(); });
+        r.append(b); return { tool, b, tip };
+      });
+      r.addEventListener("focusin", (e) => { for (const x of btns) x.b.tabIndex = x.b === e.target ? 0 : -1; });
+      r.addEventListener("keydown", (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        const i = btns.findIndex((x) => x.b === e.target); if (i < 0) return;
+        const k = e.key, n = btns.length; let j = -1;
+        if (k === "ArrowRight" || k === "ArrowDown") j = (i + 1) % n; else if (k === "ArrowLeft" || k === "ArrowUp") j = (i + n - 1) % n; else if (k === "Home") j = 0; else if (k === "End") j = n - 1;
+        if (j >= 0) { e.preventDefault(); e.stopPropagation(); btns[j].b.focus({ preventScroll: true }); }
+        else if (k === "Escape") { e.preventDefault(); e.stopPropagation(); if (menuOpen) closeMenu(true); else hide(); }
+        else if (k === "m" || k === "M") { e.preventDefault(); e.stopPropagation(); toggleStrip(); }
+      });
+      ui.appendChild(r);
+      return { el: r, btns };
+    }
+    const railStrip = buildRail("Phi Checker strip tools", tools.concat([restore]));
+    const railFrame = buildRail("Phi Checker frame tools", [tools.find((t) => t.id === "size"), minimize]);
+    for (const k in menus) ui.appendChild(menus[k].el);
+    function focusIn(rail, id) { const x = rail.btns.find((y) => y.tool.id === id); if (x) x.b.focus({ preventScroll: true }); }
+
+    function openMenu(tool, btn) {
+      closeMenu(false);
+      const m = menus[tool.id]; menuOpen = { tool, btn };
+      m.refresh(); m.el.hidden = false; btn.setAttribute("aria-expanded", "true"); placeMenu();
+      const first = m.el.querySelector("input,button,a"); if (first) first.focus({ preventScroll: true });
+    }
+    function closeMenu(refocus) {
+      if (!menuOpen) return;
+      const { tool, btn } = menuOpen; menuOpen = null;
+      menus[tool.id].el.hidden = true;
+      for (const r of [railStrip, railFrame]) for (const x of r.btns) if (x.tool === tool) x.b.setAttribute("aria-expanded", "false");
+      if (refocus && !btn.closest(".rail").hidden) btn.focus({ preventScroll: true });
+    }
+    // beside the button that opened it: below, above, to the right or to the left, whichever fits first (vertical strips try the sides first)
+    function placeMenu() {
+      if (!menuOpen) return;
+      const m = menus[menuOpen.tool.id].el, hb = host.getBoundingClientRect(), k = W / (hb.width || W), bb = menuOpen.btn.getBoundingClientRect();
+      const ax = (bb.left - hb.left) * k, ay = (bb.top - hb.top) * k, aw = bb.width * k, ah = bb.height * k;
+      m.style.width = Math.min(300, W - 2 * MARGIN) + "px"; m.style.maxHeight = Math.max(80, H - 2 * MARGIN) + "px";
+      const mw = m.offsetWidth, mh = m.offsetHeight;
+      const spots = { below: [ax + aw / 2 - mw / 2, ay + ah + 6], above: [ax + aw / 2 - mw / 2, ay - 6 - mh], right: [ax + aw + 6, ay + ah / 2 - mh / 2], left: [ax - 6 - mw, ay + ah / 2 - mh / 2] };
+      const order = S.shape === "v" ? ["right", "left", "below", "above"] : ["below", "above", "right", "left"];
+      const fits = (p) => p[0] >= MARGIN - 1 && p[1] >= MARGIN - 1 && p[0] + mw <= W - MARGIN + 1 && p[1] + mh <= H - MARGIN + 1;
+      const p = (order.map((n) => spots[n]).find((q) => fits(q))) || spots[order[0]];
+      m.style.left = clamp(p[0], MARGIN, Math.max(MARGIN, W - MARGIN - mw)) + "px"; m.style.top = clamp(p[1], MARGIN, Math.max(MARGIN, H - MARGIN - mh)) + "px";
+    }
+    ui.addEventListener("pointerdown", (e) => e.stopPropagation());   // a click on the toolbar is not a click on the page under it
+    const onDocDown = (e) => { if (menuOpen && !e.composedPath().includes(host)) closeMenu(false); };
+    document.addEventListener("pointerdown", onDocDown, true);
+    ui.addEventListener("focusout", (e) => { if (menuOpen && e.relatedTarget && !ui.contains(e.relatedTarget) && e.relatedTarget !== host) closeMenu(false); });
+
+    function refreshUI() {
+      for (const r of [railStrip, railFrame]) for (const x of r.btns) {
+        const on = !!(x.tool.on && x.tool.on()), name = x.tool.name + (on ? ", on" : "");
+        x.b.setAttribute("aria-label", name); x.tip.textContent = name; if (on) x.b.setAttribute("data-on", ""); else x.b.removeAttribute("data-on");
+      }
+      if (menuOpen) { menus[menuOpen.tool.id].refresh(); }
+    }
+    function syncUI(f) {
+      const strip = S.shape !== "frame", c = cell(), l = layout();
+      railStrip.el.hidden = !strip;
+      railFrame.el.hidden = strip || !(f.w >= 140 && f.h >= 56);
+      if (strip) {
+        const horiz = S.shape === "h", st = railStrip.el.style, per = Math.ceil(nStrip / l.L);
+        st.left = (horiz ? f.x + f.w + GAP : (l.L === 1 ? f.x + (STRIP - c) / 2 : f.x)) + "px";
+        st.top = (horiz ? (l.L === 1 ? f.y + (STRIP - c) / 2 : f.y) : f.y + f.h + GAP) + "px";
+        st.width = (horiz ? l.rail : l.L * c) + "px"; st.height = (horiz ? l.L * c : l.rail) + "px"; st.flexDirection = horiz ? "row" : "column";
+        railStrip.el.setAttribute("aria-orientation", horiz ? "horizontal" : "vertical");
+        railStrip.el.setAttribute("data-tip", horiz ? (f.y + STRIP / 2 < H / 2 ? "below" : "above") : (f.x < W / 2 ? "right" : "left"));
+        railStrip.btns.forEach((x, i) => {
+          x.b.style.width = x.b.style.height = c + "px";
+          const bx = f.x + f.w + GAP + (i % per) * c + c / 2;
+          if (horiz && bx > W - 90) x.b.setAttribute("data-al", "r"); else if (horiz && bx < 90) x.b.setAttribute("data-al", "l"); else x.b.removeAttribute("data-al");
+        });
+      } else if (!railFrame.el.hidden) {
+        const st = railFrame.el.style; st.left = (f.x + f.w - 8 - 2 * c) + "px"; st.top = (f.y + 8) + "px"; st.width = 2 * c + "px"; st.height = c + "px"; st.flexDirection = "row";
+        railFrame.el.setAttribute("data-tip", "below"); railFrame.el.setAttribute("aria-orientation", "horizontal");
+        railFrame.btns.forEach((x) => { x.b.style.width = x.b.style.height = c + "px"; x.b.removeAttribute("data-al"); });
+      }
+      // an open menu follows its tool to the toolbar that is showing now, or closes if there is none
+      if (menuOpen) {
+        const vis = [railStrip, railFrame].filter((r) => !r.el.hidden), x = vis.map((r) => r.btns.find((y) => y.tool === menuOpen.tool)).find(Boolean);
+        if (!x) { const had = menus[menuOpen.tool.id].el.contains(shadow.activeElement); closeMenu(false); if (had) (vis.length ? vis[0].btns[0].b : g).focus({ preventScroll: true }); } else { if (x.b !== menuOpen.btn) { menuOpen.btn.setAttribute("aria-expanded", "false"); menuOpen.btn = x.b; x.b.setAttribute("aria-expanded", "true"); } placeMenu(); }
+      }
+      refreshUI();
+    }
+
     // ---------- public ----------
     function get() { return Object.assign({}, S); }
     function commit() { if (o.onCommit) o.onCommit(get()); }
     function set(part, quiet) { Object.assign(S, pick(part)); render(); if (!quiet) commit(); }
-    function hide() { if (!shown) return; drag = null; shown = false; host.hidden = true; pin(); if (o.onHide) o.onHide(); }
+    function hide() { if (!shown) return; closeMenu(false); drag = null; shown = false; host.hidden = true; pin(); if (o.onHide) o.onHide(); }
     function show(focus) { const was = !shown; shown = true; host.hidden = false; pin(); render(); if (focus) g.focus({ preventScroll: true }); if (was && o.onShow) o.onShow(); }
     // a copy of the drawing with its colors written in, for a loupe outside the shadow root
     function snapshot() {
@@ -297,15 +612,17 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-eve
       const copy = g.cloneNode(true), a = g.querySelectorAll("*"), b = copy.querySelectorAll("*");
       const props = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-dasharray", "opacity", "font", "paint-order", "stroke-linejoin"];
       for (let i = 0; i < a.length; i++) { const cs = getComputedStyle(a[i]); b[i].setAttribute("style", props.map((p) => p + ":" + cs.getPropertyValue(p)).join(";")); }
+      for (const n of copy.querySelectorAll(".ov-tickhit,.ov-eg,.ov-tipg")) n.remove();      // hover and keyboard aids belong to the live frame only
+      for (const n of copy.querySelectorAll("[tabindex]")) n.removeAttribute("tabindex");
       copy.removeAttribute("tabindex"); copy.removeAttribute("role"); copy.removeAttribute("aria-label"); copy.removeAttribute("aria-roledescription");
       snap = { v: version, node: copy };
       return copy.cloneNode(true);
     }
-    function destroy() { host.remove(); }
+    function destroy() { document.removeEventListener("pointerdown", onDocDown, true); host.remove(); }
 
     render();
     return {
-      host, get, set, render, show, hide, snapshot, destroy,
+      host, get, set, render, show, hide, snapshot, destroy, refreshTools: refreshUI, toggleStrip,
       frame, unitPx: () => unitPx(frame()),
       visible: () => shown,
       focus: () => g.focus({ preventScroll: true }),

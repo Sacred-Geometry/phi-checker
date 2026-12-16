@@ -1,23 +1,23 @@
 # Handoff · Phi Checker (Stage 2)
 
-Updated Dec 15, 2026, at the end of S6 (PR #7, draft into `stage2`, waiting for the owner's merge).
+Updated Dec 16, 2026, at the end of S7 (PR #8, draft into `stage2`, waiting for the owner's merge). Phase 1 (core overlay) is complete.
 
 ## State
-The demo page loads `js/phi-core.js` (exact phi math), `js/overlay.js` (the frame, `PhiOverlay.create`) and `js/demo.js` (temple, dock, measuring, loupe, Φ box, ladder). APIs are in `CONTRIBUTING.md`.
-The 1 mark slides along the measured edge and snaps to each mark. The opacity slider (0 to 100) softens the fill and the labels; ticks, edges and guide lines stay crisp. "Extend phi marks" runs each mark of the measured edges (top, left) on as a dashed guide, square to the edge, across the whole drawing. Both are saved in `localStorage` (`phiChecker.state`) only.
-`node tools/validate.mjs` passes. Checked headless at 1280 px: no console errors, state survives a reload.
+The demo page loads `js/phi-core.js` (exact phi math), `js/overlay.js` (frame, strip, toolbar; `PhiOverlay.create`) and `js/demo.js` (temple, dock, measuring, loupe, Φ box). APIs are in `CONTRIBUTING.md`.
+The frame minimizes (M key, a small button, or the dock's shape menu) to a horizontal or vertical strip with its own toolbar at the end: Φ powers, φ size and screen, ◐ opacity and marks, ⊕ measure, ◎ circles, △ triangles, spiral, magnifier, back to frame. Symbols name themselves on hover or focus and open small menus; one tab stop, arrow keys, Escape. Measure and magnifier come from the host through the `tools` option. Ticks name themselves on hover; each edge has a keyboard reader. `node tools/validate.mjs` passes; headless 1280 px and 375 px, light and dark, no console errors.
 
-## This session (S6)
-- Opacity covers labels as well as the fill (`op` is now 0 to 100, default 60; an older saved value just reads lighter).
-- Extend runs only from the measured edges and spans the container.
-- I13: labels are thinned where they would overlap (the 1 first, then nearest powers); every tick stays.
-- I14: a 1 handle within 20 px of a corner steps out on a short lead.
-- The session pushes only to `claude/relaxed-carson-hohqtn`, not `pc-s6-…`.
+## This session (S7)
+- Strip toolbar, menus, `tools` option, M key; I9, I11, I16, I17 done.
+- Outside audits run (NVIDIA, OpenRouter free); six small fixes, the rest dismissed.
+- The φ symbol is Size and screen, Φ is Powers (an interpretation of the brief). Symbols are SVG, not font glyphs.
+- Minimizing keeps a freed frame's height; the dock's shape chips no longer reset it.
+- The session pushes only to `claude/relaxed-bardeen-y09xui`, not `pc-s7-…`.
 
 ## Known problems
-- Skipped labels have no hover or focus text yet.
-- Spiral and triangle still draw on a freed, non-golden frame (S9); the vertical strip runs past the stage bottom (S7).
-- Not checked at 375 px this session; no real-phone test yet (I12 stays open).
+- Triangles and spiral need the golden rectangle; switching them on from a strip brings the frame back (S9).
+- Spiral and triangle still draw on a freed, non-golden frame (S9).
+- Edge readers lose focus if the page resizes while one is focused.
+- Not tried on a real phone (I12 open); touch cells are 44 px.
 
 ## Next
-S7 Minimize to a strip with symbol menus (Sonnet · high).
+S8 Click to measure, with snapping (Opus · high). In fixed mode (S12) pass the viewport size through `size()`.
