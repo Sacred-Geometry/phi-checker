@@ -1,6 +1,6 @@
 # Handoff · Phi Checker (Stage 2)
 
-Updated Dec 16, 2026, at the end of S9 (a draft PR into `stage2` that the owner still has to merge; S8's PR #9 is merged there).
+Updated Dec 16, 2026, at the end of S9 ([PR #10](https://github.com/Sacred-Geometry/phi-checker/pull/10), a draft into `stage2` that the owner still has to merge; S8's PR #9 is merged there).
 
 ## State
 The demo page loads `js/phi-core.js` (exact phi math, the golden angle, the angles 36°, 72°, 108°), `js/golden.js` (`PhiGolden`: the figures' geometry), `js/overlay.js` (frame, strip, toolbar), `js/measure.js` and `js/demo.js`. The APIs and the state keys are in `CONTRIBUTING.md`.
