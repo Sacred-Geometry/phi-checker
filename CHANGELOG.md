@@ -8,7 +8,7 @@ Notes for the GitHub release: [docs/release-notes/v1.2.md](docs/release-notes/v1
 
 - The scale no longer stops at Φ⁶ and φ⁶: with more steps on, marks run up to Φ¹⁶ and down to φ¹⁶ either side of the 1, as far as the edge reaches, and the 1 may sit at any of those powers whose mark lies on the edge. `UNIT_MIN` and `UNIT_MAX` are now −16 and 16.
 - The frame's compact toolbar ends with a **Show all tools** button: every tool (Powers of φ, Size, Opacity, Click to measure, the golden figures, the Magnifier) lays out in rows beside the grip, with **Show fewer tools** to fold it back. New state key `tbx`.
-- A strip's toolbar can be dragged away from the strip's end by its grip, so the strip runs the full width or height of the screen with nothing held back for the toolbar. The strip itself moves by its body or the arrow keys; **Dock the toolbar at the strip's end** in the Size and screen menu puts the toolbar back. New state keys `tdet`, `tx`, `ty`.
+- A strip's toolbar can be dragged away from the strip's end by its grip, so the strip runs the full width or height of the screen with nothing held back for the toolbar. The strip itself moves by its body or the arrow keys; **Dock the toolbar at the strip's end** in the Size and screen menu puts the toolbar back. New state keys `tdet`, `tx`, `ty`. While it is away it may lie as a row or a column (**Toolbar lies** in the Size and screen menu, state `tori`), and a moved frame toolbar has **Put the toolbar back in its place** in the same menu.
 - The offline cache is `phi-checker-v9`.
 
 ## 1.1 (December 16, 2026)

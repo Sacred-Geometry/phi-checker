@@ -20,10 +20,10 @@
   const { PHI, phi } = C;
   const NS = "http://www.w3.org/2000/svg";
 
-  const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 60, ext: false, more: false, free: false, rx: 0, ry: 0, tbx: false, tdet: false, tx: 0, ty: 0,
+  const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 60, ext: false, more: false, free: false, rx: 0, ry: 0, tbx: false, tdet: false, tx: 0, ty: 0, tori: "auto",
     circles: false, rout: 3, rin: 4, tri: false, tkind: "tri", tdepth: 6, spiral: false, skind: "arcs", mirror: false, pent: false, pkind: "both", pdepth: 2, gangle: false, grot: 0, gat: "center", gkind: "both", gmirror: false, glab: true });
   // the values a state key may take, besides its type
-  const ENUM = { shape: ["frame", "h", "v"], tkind: ["tri", "gnomon"], skind: ["arcs", "log", "both"], pkind: ["both", "pentagon", "star"], gat: ["center", "nw", "ne", "se", "sw"], gkind: ["golden", "both"] };
+  const ENUM = { shape: ["frame", "h", "v"], tori: ["auto", "h", "v"], tkind: ["tri", "gnomon"], skind: ["arcs", "log", "both"], pkind: ["both", "pentagon", "star"], gat: ["center", "nw", "ne", "se", "sw"], gkind: ["golden", "both"] };
   const RANGE = { rout: [0, 5], rin: [0, 6], tdepth: [1, 8], pdepth: [1, 4], grot: [0, 359] };
   const UNIT_MIN = -16, UNIT_MAX = 16;   // where the 1 mark may sit, and how far the marks run either side of it, as powers of Φ (Φ¹⁶ ≈ 2207 covers a screen 8K wide)
   const KEEP = 24;                        // px of the frame that always stay inside the container
@@ -196,13 +196,14 @@
     function layout() {
       const horiz = S.shape === "h", A = (horiz ? W : H - 12) - 2 * MARGIN, c = cell();   // a vertical strip also leaves 12 px above its top end for the label and handle
       let L = 1;
-      if (S.tdet) {
-        while (L < 3 && Math.ceil(nStrip / L) * c > (horiz ? W : H) - 2 * MARGIN) L++;
-        return { L, rail: Math.ceil(nStrip / L) * c, c, avail: Math.max(40, A), res: 0, len: clamp(S.w * W, Math.min(60, A), Math.max(40, A)) };
+      if (S.tdet) {          // a toolbar that was dragged away may lie as a row or a column, whichever way the strip lies (tori "auto")
+        const rh = S.tori === "auto" ? horiz : S.tori === "h";
+        while (L < 3 && Math.ceil(nStrip / L) * c > (rh ? W : H) - 2 * MARGIN) L++;
+        return { L, rhoriz: rh, rail: Math.ceil(nStrip / L) * c, c, avail: Math.max(40, A), res: 0, len: clamp(S.w * W, Math.min(60, A), Math.max(40, A)) };
       }
       while (L < 3 && A - Math.ceil(nStrip / L) * c - GAP < MINLEN) L++;
       const rail = Math.ceil(nStrip / L) * c, avail = Math.max(40, A - rail - GAP);
-      return { L, rail, c, avail, res: rail + GAP, len: clamp(S.w * W, Math.min(60, avail), avail) };
+      return { L, rhoriz: horiz, rail, c, avail, res: rail + GAP, len: clamp(S.w * W, Math.min(60, avail), avail) };
     }
     function frame() {
       const x = S.x * W, y = S.y * H, w = S.w * W;
@@ -707,7 +708,9 @@
         { t: "note", text: "A CSS pixel is not a fixed length. Browser zoom and the screen's pixel density change it; the device pixels per CSS pixel above is what this window sees. Ratios between marks do not change." },
         { t: "chips", label: "Shape", opts: [["frame", "Golden rectangle"], ["h", "Horizontal strip"], ["v", "Vertical strip"]], get: () => S.shape, set: (v) => set({ shape: v }) },
         { t: "switch", label: "Free corners (Shift does the same)", when: () => S.shape === "frame", get: () => S.free, set: (v) => set({ free: v }) },
-        { t: "acts", when: () => S.shape !== "frame" && S.tdet, opts: [["Dock the toolbar at the strip's end", () => { set({ tdet: false, tx: 0, ty: 0 }); say("Toolbar docked at the strip's end."); }, "Put the toolbar back at the end of the strip"]] },
+        { t: "chips", label: "Toolbar lies", when: () => S.shape !== "frame" && S.tdet, opts: [["auto", "With the strip"], ["h", "As a row"], ["v", "As a column"]], get: () => S.tori, set: (v) => set({ tori: v }) },
+        { t: "acts", when: () => S.shape === "frame" && !!(S.rx || S.ry), opts: [["Put the toolbar back in its place", () => { set({ rx: 0, ry: 0 }); say("Toolbar back in its place."); }, "Put the frame's toolbar back in its place"]] },
+        { t: "acts", when: () => S.shape !== "frame" && S.tdet, opts: [["Dock the toolbar at the strip's end", () => { set({ tdet: false, tx: 0, ty: 0, tori: "auto" }); say("Toolbar docked at the strip's end."); }, "Put the toolbar back at the end of the strip"]] },
         { t: "link", text: "Check your screen's tolerance (Yin Yang Generator)", href: SCREEN_CHECK } ] },
       { id: "look", name: "Opacity and marks", icon: "look", items: [
         { t: "chips", label: "Presets", opts: [[100, "Solid"], [0, "See-through"]], get: () => S.op, set: (v) => set({ op: v }) },
@@ -883,20 +886,20 @@
       railFrame.el.hidden = strip || S.tbx; railFull.el.hidden = strip || !S.tbx;
       if (strip) {
         const horiz = S.shape === "h", st = railStrip.el.style, per = Math.ceil(nStrip / l.L);
-        const rw = horiz ? l.rail : l.L * c, rh = horiz ? l.L * c : l.rail;
+        const rr = l.rhoriz, rw = rr ? l.rail : l.L * c, rh = rr ? l.L * c : l.rail;
         let px = horiz ? f.x + f.w + GAP : (l.L === 1 ? f.x + (STRIP - c) / 2 : f.x), py = horiz ? (l.L === 1 ? f.y + (STRIP - c) / 2 : f.y) : f.y + f.h + GAP;
         if (S.tdet) {          // dragged away: it keeps its own place, inside the container
           px = clamp(S.tx * W, MARGIN, Math.max(MARGIN, W - MARGIN - rw)); py = clamp(S.ty * H, MARGIN, Math.max(MARGIN, H - MARGIN - rh));
           if (railSet) { S.tx = px / W; S.ty = py / H; }
         }
         railSet = false; stripRailAt = { x: px, y: py };
-        st.left = px + "px"; st.top = py + "px"; st.width = rw + "px"; st.height = rh + "px"; st.flexDirection = horiz ? "row" : "column";
-        railStrip.el.setAttribute("aria-orientation", horiz ? "horizontal" : "vertical");
-        railStrip.el.setAttribute("data-tip", horiz ? (py + rh / 2 < H / 2 ? "below" : "above") : (px < W / 2 ? "right" : "left"));
+        st.left = px + "px"; st.top = py + "px"; st.width = rw + "px"; st.height = rh + "px"; st.flexDirection = rr ? "row" : "column";
+        railStrip.el.setAttribute("aria-orientation", rr ? "horizontal" : "vertical");
+        railStrip.el.setAttribute("data-tip", rr ? (py + rh / 2 < H / 2 ? "below" : "above") : (px < W / 2 ? "right" : "left"));
         railStrip.btns.forEach((x, i) => {
           x.b.style.width = x.b.style.height = c + "px";
           const bx = px + (i % per) * c + c / 2;
-          if (horiz && bx > W - 90) x.b.setAttribute("data-al", "r"); else if (horiz && bx < 90) x.b.setAttribute("data-al", "l"); else x.b.removeAttribute("data-al");
+          if (rr && bx > W - 90) x.b.setAttribute("data-al", "r"); else if (rr && bx < 90) x.b.setAttribute("data-al", "l"); else x.b.removeAttribute("data-al");
         });
       } else {
         // the frame's toolbar: inside the frame's top right corner when it fits; else (a narrow strip of a frame) just beyond its right edge, clear of
