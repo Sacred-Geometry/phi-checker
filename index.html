@@ -42,7 +42,7 @@
     <p class="eyebrow">Sacred Geometry</p>
     <h1>Phi Checker</h1>
     <p class="sub">Golden calipers for any screen</p>
-    <p class="lede">A golden frame you lay over a drawing, a photo, a web page or anything on your screen. Its edges are marked in powers of the golden ratio, so a glance tells you where Φ and φ fall and how close a design comes to them.</p>
+    <p class="lede">A golden frame you lay over a drawing, a photo, a web page or anything on your screen. Its edges are marked in powers of the golden ratio, so a glance tells you where Φ and φ fall and how close a design comes to them. You place it and read it yourself: it does not detect or score the golden ratio on its own.</p>
     <div class="cta">
       <a class="btn primary" href="#demo">Try it on the drawing</a>
       <a class="btn" href="#get">Extension and offline</a>
@@ -122,6 +122,7 @@
         <label class="ck"><input type="checkbox" id="m-ga"> Golden angle guide</label>
         <label class="ck"><input type="checkbox" id="m-refs"> Guides at 36°, 72° and 108°</label></div>
       <p class="status" id="m-count" role="status" aria-live="polite">Click points on the drawing, one after another.</p>
+      <p class="hint">Measure gives each distance, the ratio of each pair of neighboring segments and the nearest power of Φ; the signed percent after it is how far the ratio is from that power, relative to the power.</p>
       <p class="hint">Clicks snap to the corners and edges of the drawing and of the frame, and to the frame's marks; hold <kbd>Shift</kbd> for a free point. From the keyboard, focus the drawing: the arrow keys move a cursor (<kbd>Shift</kbd>: 10 px), <kbd>Enter</kbd> sets a point (<kbd>Shift</kbd>+<kbd>Enter</kbd>: free), <kbd>N</kbd> jumps to the next corner, <kbd>Backspace</kbd> undoes. Each corner shows the exact golden angle, 360°/Φ² = 137.5077…°, laid from its first arm, so the gap to the second arm shows; the 36°, 72° and 108° guides do the same for the angles of the golden triangle, the gnomon and the pentagon.</p>
       <p class="hint" id="m-anglehint" hidden><b>Angle:</b> click the vertex V, then the end of arm 1 (A), then the end of arm 2 (B); a fourth click starts again. Drag any of the three points to adjust it. Measure gives the angle between the arms, clockwise and counterclockwise, and how far it is from the golden angle 137.5077…° and from its partner 222.4922…° (360°/Φ), in degrees and in percent.</p>
       <ul id="m-out"></ul>
@@ -174,6 +175,7 @@
   <div class="head">
     <h2 id="get-t">Online, in your browser, offline or on the desktop</h2>
     <p>The same instrument in four places. The downloads are on the release page; the store buttons appear here when the listings are live.</p>
+    <p class="hint pre-release" hidden>The first release, version 1.0, is being prepared. Until it is published, the download buttons open the release page, where the files will appear.</p>
   </div>
   <div class="get">
     <div class="card"><span class="pill ok">Ready</span><h3>On this page</h3><p>Try the frame, the scale and every overlay on the drawing above, or on a screenshot or photo you drop in. Nothing to install.</p><div class="btns"><a class="btn primary" href="#demo">Open the demo</a></div></div>
@@ -187,7 +189,7 @@
     <div class="card"><span class="pill ok">Works offline</span><h3>Offline app</h3><p>Install this page as an app and measure screenshots or photos you drop in, with no connection at all. Nothing you open is sent anywhere.</p><div class="btns"><button type="button" class="btn primary" id="pwa-install">Install the app</button></div>
       <details class="steps" id="pwa-how"><summary>If there is no install prompt</summary><ol><li>Chrome, Edge, Brave: the install icon in the address bar, or the menu, then <b>Install Phi Checker</b>.</li><li>Safari on iPhone and iPad: <b>Share</b>, then <b>Add to Home Screen</b>.</li><li>Firefox on a computer does not install web apps; the page still opens offline once it has loaded here.</li></ol></details>
       <p class="state" id="off-state" role="status" aria-live="polite">Checking offline use…</p></div>
-    <div class="card"><span class="pill">Builds with each release</span><h3>Desktop app</h3><p>A clear, always-on-top frame over any app or the desktop itself: drawing programs, PDFs, photos, video. Installers for Windows, macOS and Linux come with each release; builds are unsigned until signing is set up.</p><div class="btns"><a class="btn" data-desktop="windows" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Windows installer</a><a class="btn" data-desktop="macos" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">macOS disk image</a><a class="btn" data-desktop="linux" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Linux AppImage</a></div><p class="hint">Each button downloads that system's file from the latest release; check it against SHA256SUMS.txt there. Builds are unsigned until signing is set up: the README says how to open them.</p></div>
+    <div class="card"><span class="pill">Builds with each release</span><h3>Desktop app</h3><p>A clear, always-on-top frame over any app or the desktop itself: drawing programs, PDFs, photos, video. Installers for Windows, macOS and Linux come with each release.</p><div class="btns"><a class="btn" data-desktop="windows" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Windows installer</a><a class="btn" data-desktop="macos" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">macOS disk image</a><a class="btn" data-desktop="linux" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Linux AppImage</a></div><p class="hint">Each button downloads that system's file from the latest release; check it against SHA256SUMS.txt there. The builds are not yet signed with a trusted publisher identity, so your system may warn on first start: the README says how to open them.</p></div>
   </div>
   <p class="hint">An extension can't draw on browser settings and store pages, some built-in PDF viewers, or anything outside the browser. It says so when it can't start, and the desktop app covers those. Its magnifier works from a picture of the visible tab, taken only when you turn the magnifier on and never saved or sent.</p>
   <p class="hint">Browsers install extensions from their own stores. Until the listings are live, the download comes with short steps for loading it by hand.</p>
@@ -197,7 +199,7 @@
   <div class="two">
     <div>
       <h2 id="pr-t">Exact ratios, honest lengths</h2>
-      <p>Every mark is placed from the exact form of its power, recomputed in floating point and checked to 1e-12. The ratio between any two marks is therefore exact for every practical purpose.</p>
+      <p>Every mark is placed from the exact form of its power, recomputed in floating point and checked to 1e-12. The ratios between marks are exact in the math; their positions are computed in floating point and drawn at the resolution of your screen.</p>
       <div class="formula">Φ = (1 + √5) / 2 · φ = 1 / Φ = Φ − 1</div>
       <p>Lengths are another matter. A CSS pixel is not a fixed physical size: browser zoom and the display's pixel density change how long it is on your screen, and a page can't read the zoom on its own. Lengths here are in CSS pixels, so treat them as relative to the screen you measure on. The Phi Checker shows the device pixels per CSS pixel it sees, and the <a href="https://sacred-geometry.github.io/YinYangGenerator/" target="_blank" rel="noopener">Yin Yang Generator's screen check</a> lets you verify a ruler against your screen and see the tolerance.</p>
       <p class="zoom num" id="zoom"></p>

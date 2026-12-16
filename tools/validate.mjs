@@ -4,15 +4,17 @@
 //      (fetch, XMLHttpRequest, WebSocket, EventSource, sendBeacon) except where listed in LOCAL_FETCH_OK.
 //      Outside links are allowed only as <a href="https://…" target="_blank" rel="noopener">.
 //   2. The page: every id used by the script exists, ids are unique, in-page anchors land, local files exist.
-//   3. Both color schemes define every custom property the stylesheet uses.
+//   3. Both color schemes define every custom property the stylesheet uses, and text on gold (buttons, pressed chips)
+//      meets WCAG AA, 4.5:1, in both schemes, on the page and in the overlay.
 //   4. House style: American spelling, and no "proved"/"proof" claims.
 //   5. Phi math: js/phi-core.js runs without a page and every power, exact text, label and mark it gives is checked
 //      against BigInt Lucas and Fibonacci numbers, to 1e-12 (recomputed, not proved). No other script may copy the math.
 //   6. The magnifier's zoom list, and where an extension can't draw (js/reach.js).
 //   7. The extension (extension/): permissions activeTab and scripting only, no host permissions, a strict CSP, no remote code,
 //      no outside address in its scripts, every file it names present, and the shared core files the same as js/, byte for byte.
-//   9. Offline use: sw.js lists every file the page loads, the web app manifest and install data are sound, and the pages of the
-//      extension name only files that exist (I50).
+//   9. Offline use: sw.js lists every file the page loads, clears only its own phi-checker- caches on activation (run against
+//      a simulated Cache Storage that holds another page's cache), the web app manifest and install data are sound, and the
+//      pages of the extension name only files that exist (I50).
 //   8. The desktop app (desktop/): the same core files as js/, byte for byte; a strict CSP with IPC as its only connection;
 //      no updater, no remote pages, no plugin beyond the global shortcut; only the Rust crates listed in DESKTOP_CRATES.
 //
@@ -123,6 +125,22 @@ for (const f of Object.keys(text).filter((n) => n.startsWith('css/'))) {
   for (const v of colors) if (!light.has(v)) bad(`${f}: ${v} is set in dark mode but not in the default.`);
   for (const v of dark) if (!themed.has(v)) bad(`${f}: ${v} is in the automatic dark block but not in :root[data-theme=dark].`);
   for (const v of used) if (!light.has(v)) bad(`${f}: var(${v}) is used but never defined.`);
+}
+// text on gold must reach WCAG AA (4.5:1): the page's buttons and chips, and the overlay's pressed chips (outside audit, Dec 2026)
+{
+  const lum = (h) => { const c = h.replace('#', ''); const x = c.length === 3 ? [...c].map((d) => d + d) : [c.slice(0, 2), c.slice(2, 4), c.slice(4, 6)];
+    const [r, g, b] = x.map((v) => { const s = parseInt(v, 16) / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const [p, q] = [lum(a), lum(b)].sort((m, n) => n - m); return (p + 0.05) / (q + 0.05); };
+  const vars = (body) => Object.fromEntries([...(body || '').matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-fA-F]{3,6})\b/g)].map((m) => [m[1], m[2]]));
+  const check = (where, set, bg, fg) => { const a = set[bg], b = set[fg];
+    if (!a || !b) bad(`${where}: ${bg} or ${fg} is not a plain hex color, so its contrast can't be checked.`);
+    else if (ratio(a, b) < 4.5) bad(`${where}: ${fg} on ${bg} is ${ratio(a, b).toFixed(2)}:1, below WCAG AA (4.5:1).`); };
+  const css = text['css/phi-checker.css'] || '';
+  const blocks = { light: /^:root\{([\s\S]*?)\}/m, dark: /:root\[data-theme=dark\]\{([\s\S]*?)\}/ };
+  for (const [k, re] of Object.entries(blocks)) check(`css/phi-checker.css (${k})`, vars((css.match(re) || [])[1]), '--gold', '--ongold');
+  const ov = text['js/overlay.js'] || '';
+  for (const k of ['LIGHT', 'DARK']) check(`js/overlay.js (${k})`, vars((ov.match(new RegExp(`const ${k} = "([^"]*)"`)) || [])[1]), '--pc-gold', '--pc-ongold');
+  if (!/\.chip\[aria-pressed=true\]\{[^}]*color:var\(--pc-ongold\)/.test(ov)) bad('js/overlay.js: a pressed chip must use --pc-ongold for its text.');
 }
 
 // ---------- 4. house style ----------
@@ -520,6 +538,25 @@ const DESKTOP_CRATES = new Set(['tauri', 'tauri-build', 'tauri-plugin-global-sho
     for (const m of (page || '').matchAll(/<(?:link|script|img)\b[^>]*?\b(?:href|src)\s*=\s*"([^"#?]+)"/g)) if (local(m[1]) && !/^(?:https?:)/.test(m[1])) need.add(m[1]);
     for (const i of (wm && wm.icons) || []) need.add(i.src);
     for (const f of need) if (!named.includes(f)) bad(`sw.js: ${f} is loaded by the page or its manifest but is not in FILES, so it would be missing offline.`);
+    // Cache Storage is shared by the whole origin (every Sacred Geometry page), so activation may clear only this app's old caches.
+    // Run sw.js against a simulated Cache Storage that holds another page's cache, an old one of ours and the current one.
+    try {
+      const store = new Set(['golden-angle-v3', 'workbox-precache-v2', 'phi-checker-v1']), handlers = {}, waits = [];
+      const ctx = { self: { addEventListener: (t, h) => { handlers[t] = h; }, skipWaiting: () => Promise.resolve(), clients: { claim: () => Promise.resolve() }, location: { origin: 'https://example.test' }, registration: { scope: 'https://example.test/phi-checker/' } },
+        caches: { keys: async () => [...store], delete: async (k) => store.delete(k), open: async () => ({ addAll: async () => {} }) }, URL, Promise, console };
+      vm.createContext(ctx);
+      vm.runInContext(sw + '\n;globalThis.__cache = CACHE;', ctx, { filename: 'sw.js' });
+      store.add(ctx.__cache);
+      if (!handlers.activate) bad('sw.js: no activate handler.');
+      else {
+        handlers.activate({ waitUntil: (p) => waits.push(p) });
+        await Promise.all(waits);
+        for (const k of ['golden-angle-v3', 'workbox-precache-v2']) if (!store.has(k)) bad(`sw.js: activation deleted "${k}", another page's cache on the shared origin; clear only caches named phi-checker-.`);
+        if (store.has('phi-checker-v1')) bad('sw.js: activation kept an old phi-checker- cache.');
+        if (!store.has(ctx.__cache)) bad('sw.js: activation deleted its own current cache.');
+        if (!/^phi-checker-/.test(ctx.__cache)) bad('sw.js: CACHE must start with "phi-checker-".');
+      }
+    } catch (e) { bad(`sw.js: could not run its activation against a simulated Cache Storage: ${e.message}`); }
   }
   // the install data: store links only on https, and the zip must come from this project's own releases
   let inst = null;
@@ -529,6 +566,8 @@ const DESKTOP_CRATES = new Set(['tauri', 'tauri-build', 'tauri-plugin-global-sho
     if (!own.test(inst.extensionZip || '')) bad('data/install.json: extensionZip must be on this repo\'s releases page.');
     if (!own.test(inst.releases || '')) bad('data/install.json: releases must be on this repo\'s releases page.');
     for (const [k, v] of Object.entries(inst.stores || {})) if (v !== null && !/^https:\/\//.test(v)) bad(`data/install.json: store "${k}" must be null or an https address.`);
+    if (typeof inst.released !== 'boolean') bad('data/install.json: "released" must be true or false (true only once the first release is published).');
+    if (!/class="[^"]*\bpre-release\b[^"]*" hidden/.test(page || '')) bad('index.html: the hidden .pre-release note for the time before the first release is missing.');
   }
   // the privacy page (S14): present, linked from the footer and the extension, kept offline, same promises as the manifest
   const priv = text['privacy.html'] || '';

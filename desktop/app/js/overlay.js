@@ -37,8 +37,8 @@
   const SCREEN_CHECK = "https://sacred-geometry.github.io/YinYangGenerator/";
 
   // Colors are the page's palette, named --pc-* so a host page's own custom properties can't collide.
-  const LIGHT = "--pc-gold:#a8741a;--pc-gold2:#835809;--pc-one:#2f6db3;--pc-surface:#fffdf8;--pc-violet:#7a4fb0;--pc-teal:#1f7a74;--pc-focus:#2c6694;--pc-ink:#1f1c17;--pc-muted:#6b6357;--pc-line:#e2dacb;--pc-bg:#f7f3ea";
-  const DARK = "--pc-gold:#e0b35a;--pc-gold2:#e9c477;--pc-one:#86b6ec;--pc-surface:#1a1815;--pc-violet:#b89be6;--pc-teal:#6cc5bd;--pc-focus:#7db7e3;--pc-ink:#eee7d7;--pc-muted:#a69d8b;--pc-line:#36312a;--pc-bg:#11100e";
+  const LIGHT = "--pc-gold:#a8741a;--pc-gold2:#835809;--pc-one:#2f6db3;--pc-surface:#fffdf8;--pc-violet:#7a4fb0;--pc-teal:#1f7a74;--pc-focus:#2c6694;--pc-ink:#1f1c17;--pc-muted:#6b6357;--pc-line:#e2dacb;--pc-bg:#f7f3ea;--pc-ongold:#11100e";
+  const DARK = "--pc-gold:#e0b35a;--pc-gold2:#e9c477;--pc-one:#86b6ec;--pc-surface:#1a1815;--pc-violet:#b89be6;--pc-teal:#6cc5bd;--pc-focus:#7db7e3;--pc-ink:#eee7d7;--pc-muted:#a69d8b;--pc-line:#36312a;--pc-bg:#11100e;--pc-ongold:#11100e";
   const CSS = `
 :host{${LIGHT};--pc-serif:"Iowan Old Style","Palatino Linotype",Palatino,"URW Palladio L",P052,"Book Antiqua",Georgia,serif}
 @media (prefers-color-scheme:dark){:host(:not([data-theme=light])){${DARK}}}
@@ -128,7 +128,7 @@
 .menu .cap{font-weight:600;color:var(--pc-ink);margin:0 0 3px}
 .menu .chips{display:flex;flex-wrap:wrap;gap:5px}
 .menu .chip{all:unset;box-sizing:border-box;min-height:30px;min-width:36px;padding:0 10px;display:inline-grid;place-items:center;border-radius:999px;border:1px solid var(--pc-line);background:var(--pc-bg);color:var(--pc-ink);font-weight:600;cursor:pointer}
-.menu .chip[aria-pressed=true]{background:var(--pc-gold);border-color:var(--pc-gold);color:var(--pc-bg)}
+.menu .chip[aria-pressed=true]{background:var(--pc-gold);border-color:var(--pc-gold);color:var(--pc-ongold)}
 .menu .chip:focus-visible,.menu input:focus-visible,.menu a:focus-visible{outline:2px solid var(--pc-focus);outline-offset:2px}
 .menu .note{color:var(--pc-muted);font-size:12px;margin:6px 0 0}
 .menu .read{margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums}

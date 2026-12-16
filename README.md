@@ -16,6 +16,8 @@ Phi Checker 1.0 is the first release ([changes](CHANGELOG.md)): the demo page (o
 
 ## Download
 
+Version 1.0 is being prepared: until its release is published, the release page is empty and the download links below lead nowhere yet. The demo page works today.
+
 - **Demo page:** [sacred-geometry.github.io/phi-checker](https://sacred-geometry.github.io/phi-checker/). Install it from the browser's menu to use it offline.
 - **Browser extension:** [the zip from the latest release](https://github.com/Sacred-Geometry/phi-checker/releases/latest/download/phi-checker-extension.zip). Unzip it, open `chrome://extensions` (or `edge://extensions`, `brave://extensions`), turn on Developer mode, and choose Load unpacked. Firefox: open `about:debugging`, choose This Firefox, and Load Temporary Add-on (pick the `manifest.json` in the folder). Store listings are on the way; the zip works until then.
 - **Desktop app:** the installer for your system, from the [latest release](https://github.com/Sacred-Geometry/phi-checker/releases/latest):
@@ -25,7 +27,7 @@ Phi Checker 1.0 is the first release ([changes](CHANGELOG.md)): the demo page (o
 
 Check a download against `SHA256SUMS.txt` (the installers) or `SHA256SUMS-extension.txt` (the extension zip) in the same release (`sha256sum` on Linux and macOS, `certutil -hashfile <file> SHA256` on Windows).
 
-**Unsigned builds (decision D8).** The 1.0 installers are not signed with a paid certificate yet, so the system warns on first start. Windows: click **More info**, then **Run anyway**. macOS: open **System Settings › Privacy & Security** and click **Open Anyway**. Linux: make the AppImage executable (`chmod +x`). The full steps are in [desktop/README.md](desktop/README.md#if-the-system-warns-that-the-app-is-not-signed-i4).
+**Unsigned builds (decision D8).** The 1.0 installers are not yet signed and notarized with a trusted publisher identity (macOS builds carry only an ad-hoc signature), so the system may warn on first start. Windows: click **More info**, then **Run anyway**. macOS: open **System Settings › Privacy & Security** and click **Open Anyway**. Linux: make the AppImage executable (`chmod +x`). The full steps are in [desktop/README.md](desktop/README.md#if-the-system-warns-that-the-app-is-not-signed-i4).
 
 ## What is here
 
