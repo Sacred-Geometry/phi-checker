@@ -94,7 +94,15 @@
     return out;
   }
 
-  const api = Object.freeze({ PHI, phi, SQRT5, lucasFib, value, label, spoken, exactText, power, nearest, marks });
+  // The golden angle: the smaller of the two arcs that cut a full turn in the golden ratio, 360°/Φ² = 360°·φ² = 180(3 − √5)°
+  // (φ² = (L₋₂ + F₋₂√5)/2 = (3 − √5)/2). Its partner, the larger arc, is 360°/Φ = 180(√5 − 1)°. Decimals recomputed from the exact form.
+  const GOLDEN = Object.freeze({
+    deg: 360 * value(-2), rad: 2 * Math.PI * value(-2), text: "180(3 " + MINUS + " √5)°",
+    partner: Object.freeze({ deg: 360 * value(-1), rad: 2 * Math.PI * value(-1), text: "180(√5 " + MINUS + " 1)°" }),
+  });
+  const goldenAngle = () => GOLDEN;
+
+  const api = Object.freeze({ PHI, phi, SQRT5, lucasFib, value, label, spoken, exactText, power, nearest, marks, goldenAngle });
   root.PhiCore = api;
   if (typeof module === "object" && module && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

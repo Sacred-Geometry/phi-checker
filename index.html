@@ -97,9 +97,13 @@
       <div class="loupe" id="loupe" aria-hidden="true"><svg id="lsvg"><use href="#world"/><g id="lov"></g><g id="lx"></g></svg><span class="zx" id="lz"></span></div>
     </div>
     <div class="measure" id="measure" hidden>
-      <div class="bar"><b>Measure</b><span class="muted" id="m-count">Click points on the drawing. Each click snaps to a corner nearby.</span>
-        <span class="grow"></span><button type="button" class="chip" id="m-run">Measure</button><button type="button" class="chip" id="m-clear">Clear</button></div>
-      <ol id="m-out" aria-live="polite"></ol>
+      <div class="bar"><b>Measure</b>
+        <button type="button" class="chip" id="m-run">Measure</button><button type="button" class="chip" id="m-undo" aria-label="Undo the last point">Undo</button><button type="button" class="chip" id="m-clear">Clear</button><button type="button" class="chip" id="m-copy">Copy as text</button>
+        <label class="ck"><input type="checkbox" id="m-ga"> Golden angle at each corner</label></div>
+      <p class="status" id="m-count" role="status" aria-live="polite">Click points on the drawing, one after another.</p>
+      <p class="hint">Clicks snap to the corners and edges of the drawing and of the frame, and to the frame's marks; hold <kbd>Shift</kbd> for a free point. From the keyboard, focus the drawing: the arrow keys move a cursor (<kbd>Shift</kbd>: 10 px), <kbd>Enter</kbd> sets a point (<kbd>Shift</kbd>+<kbd>Enter</kbd>: free), <kbd>N</kbd> jumps to the next corner, <kbd>Backspace</kbd> undoes. Each corner of the chain shows the exact golden angle, 360°/Φ² = 137.5077…°, laid from its first arm, so the gap to the second arm shows.</p>
+      <ul id="m-out"></ul>
+      <textarea id="m-text" rows="8" readonly hidden aria-label="The results as text"></textarea>
     </div>
     <div class="read num" id="read"></div>
     <p class="sr" id="read-sr" role="status" aria-live="polite"></p>
@@ -183,6 +187,7 @@
 
 <script src="js/phi-core.js"></script>
 <script src="js/overlay.js"></script>
+<script src="js/measure.js"></script>
 <script src="js/demo.js"></script>
 </body>
 </html>
