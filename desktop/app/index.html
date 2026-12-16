@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Phi Checker · Golden Calipers</title>
+<link rel="stylesheet" href="desktop.css">
+</head>
+<body>
+<!-- The desktop overlay: a transparent page over the whole monitor. Only the frame, its toolbar and menus, the measuring panel
+     and the note take clicks; everything else lets them through to the apps underneath (see desktop.js). -->
+<div id="surface" data-phi-surface></div>
+<svg id="chain" class="chain" aria-hidden="true"><g id="chain-g"></g></svg>
+<div id="lbox" class="lbox"></div>
+<section id="panel" class="panel" aria-label="Phi Checker measuring" hidden>
+  <h2 id="panel-h">Measure</h2>
+  <div id="modes" class="row" role="group" aria-label="What to measure">
+    <button type="button" class="chip" id="m-points">Points</button>
+    <button type="button" class="chip" id="m-angle">Angle</button>
+  </div>
+  <p id="status" class="st" role="status" aria-live="polite"></p>
+  <div class="row">
+    <button type="button" class="chip" id="b-run">Measure</button>
+    <button type="button" class="chip" id="b-undo" aria-label="Undo the last point">Undo</button>
+    <button type="button" class="chip" id="b-clear">Clear</button>
+    <button type="button" class="chip" id="b-copy" aria-label="Copy the results as text">Copy</button>
+    <button type="button" class="chip" id="b-side" aria-label="Move this panel to the other side">⇄</button>
+    <button type="button" class="chip" id="b-done" aria-label="Stop measuring">Done</button>
+  </div>
+  <ul id="out"></ul>
+  <textarea id="box" aria-label="Results as text" readonly hidden></textarea>
+  <p id="zoom-note" class="note"></p>
+</section>
+<p id="note" class="note-card" role="status" aria-live="polite" hidden></p>
+<div id="sr" class="sr" role="status" aria-live="polite"></div>
+<script src="js/phi-core.js"></script>
+<script src="js/golden.js"></script>
+<script src="js/overlay.js"></script>
+<script src="js/measure.js"></script>
+<script src="js/magnifier.js"></script>
+<script src="desktop.js"></script>
+</body>
+</html>

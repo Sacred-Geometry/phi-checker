@@ -1,0 +1,25 @@
+[package]
+name = "phi-checker"
+version = "0.20.0"
+description = "Phi Checker · Golden Calipers: a golden frame over any app or the desktop"
+license = "MIT"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+# Every dependency is local: none of them makes a network request. No updater plugin (the owner may ask for one later).
+[dependencies]
+tauri = { version = "2.13", features = ["tray-icon", "macos-private-api"] }
+tauri-plugin-global-shortcut = "2.4"
+xcap = "0.10"
+serde = { version = "1", features = ["derive"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

@@ -1,0 +1,148 @@
+name: Desktop app
+
+# Builds the desktop overlay (desktop/) for Windows, macOS and Linux with Tauri (D6).
+#   - A pull request that touches the app or the core files checks that it compiles on Linux.
+#   - A tag v* builds all three and attaches the installers and SHA256SUMS.txt to a draft GitHub Release for the owner to publish.
+#   - Run by hand (Actions › Desktop app › Run workflow) for test builds, kept as workflow artifacts for a few days.
+# Signing (I4): each system is signed only when its secrets are set in the repository settings; without them the builds are
+# unsigned and desktop/README.md says how to open them. macOS builds are always at least ad-hoc signed, so Apple Silicon runs them.
+#   macOS:   APPLE_CERTIFICATE (base64 .p12), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY; to notarize as well,
+#            APPLE_ID, APPLE_PASSWORD (an app-specific password) and APPLE_TEAM_ID.
+#   Windows: WINDOWS_CERTIFICATE (base64 .pfx) and WINDOWS_CERTIFICATE_PASSWORD.
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['desktop/**', 'js/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TAURI_CLI: '@tauri-apps/cli@2.13.1'
+  LINUX_LIBS: libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libpipewire-0.3-dev libgbm-dev libegl-dev libclang-dev
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux libraries
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_LIBS
+      - name: Compile
+        working-directory: desktop/src-tauri
+        run: cargo build --locked
+
+  build:
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows, args: '' }
+          - { os: macos-latest, name: macos, args: '--target universal-apple-darwin' }
+          - { os: ubuntu-24.04, name: linux, args: '' }
+    runs-on: ${{ matrix.os }}
+    env:
+      HAS_APPLE_CERT: ${{ secrets.APPLE_CERTIFICATE != '' }}
+      HAS_APPLE_NOTARY: ${{ secrets.APPLE_ID != '' }}
+      HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rust targets for a universal macOS app
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_LIBS
+      - name: macOS signing identity (only when its secrets are set)
+        if: runner.os == 'macOS' && env.HAS_APPLE_CERT == 'true'
+        shell: bash
+        env:
+          C: ${{ secrets.APPLE_CERTIFICATE }}
+          P: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          I: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          { echo "APPLE_CERTIFICATE=$C"; echo "APPLE_CERTIFICATE_PASSWORD=$P"; echo "APPLE_SIGNING_IDENTITY=$I"; } >> "$GITHUB_ENV"
+      - name: macOS notarization (only when its secrets are set)
+        if: runner.os == 'macOS' && env.HAS_APPLE_CERT == 'true' && env.HAS_APPLE_NOTARY == 'true'
+        shell: bash
+        env:
+          A: ${{ secrets.APPLE_ID }}
+          P: ${{ secrets.APPLE_PASSWORD }}
+          T: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          { echo "APPLE_ID=$A"; echo "APPLE_PASSWORD=$P"; echo "APPLE_TEAM_ID=$T"; } >> "$GITHUB_ENV"
+      - name: Windows signing certificate (only when its secrets are set)
+        if: runner.os == 'Windows' && env.HAS_WINDOWS_CERT == 'true'
+        shell: pwsh
+        env:
+          C: ${{ secrets.WINDOWS_CERTIFICATE }}
+          P: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'cert.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:C))
+          $pw = ConvertTo-SecureString $env:P -AsPlainText -Force
+          $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $pw
+          Remove-Item $pfx
+          "WINDOWS_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build settings for this run (version from the tag, Windows signing)
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("fs"), c = {};
+            const ref = process.env.GITHUB_REF || "";
+            if (ref.startsWith("refs/tags/v")) { let v = ref.slice(11); if (/^\d+\.\d+$/.test(v)) v += ".0"; if (/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(v)) c.version = v; }
+            if (process.env.WINDOWS_THUMBPRINT) c.bundle = { windows: { certificateThumbprint: process.env.WINDOWS_THUMBPRINT, digestAlgorithm: "sha256", timestampUrl: "http://timestamp.digicert.com" } };
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/run.json", JSON.stringify(c));
+            console.log(JSON.stringify(c));'
+      - name: Build
+        working-directory: desktop
+        shell: bash
+        run: npx --yes "$TAURI_CLI" build ${{ matrix.args }} --config "$RUNNER_TEMP/run.json"
+      - name: Collect the installers and their checksums
+        shell: bash
+        run: |
+          mkdir -p out
+          find desktop/src-tauri/target -path '*/release/bundle/*' -type f \( -name '*.msi' -o -name '*-setup.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec cp {} out/ \;
+          cd out
+          if command -v sha256sum >/dev/null; then sha256sum -- * > "SHA256SUMS-${{ matrix.name }}.txt"; else shasum -a 256 -- * > "SHA256SUMS-${{ matrix.name }}.txt"; fi
+          ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.name }}
+          path: out/*
+          retention-days: 7
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Attach to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat out/SHA256SUMS-*.txt > out/SHA256SUMS.txt && rm out/SHA256SUMS-*.txt
+          tag="$GITHUB_REF_NAME"
+          if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --draft --title "Phi Checker $tag" \
+              --notes "Desktop overlay for Windows, macOS and Linux. Check a download against SHA256SUMS.txt. If a build is not signed, the system warns on first start: desktop/README.md says how to open it."
+          fi
+          gh release upload "$tag" out/* -R "$GITHUB_REPOSITORY" --clobber

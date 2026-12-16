@@ -23,7 +23,7 @@ Mirrors the public steps in the owner's Stage 2 ledger. One Code step is one ses
 
 ## Phase 3 · Extension and offline
 - [x] S12 Browser extension (Manifest V3) (Opus · high)
-- [ ] S20 Desktop overlay app for any screen (Opus · high)
+- [x] S20 Desktop overlay app for any screen (Opus · high)
 - [ ] S13 Offline use and the Download and Install buttons (Sonnet · medium)
 - [ ] S14 Privacy page and outside audit (Sonnet · medium)
 - [ ] S15 List the extension in the stores (owner, with chat)
