@@ -122,6 +122,11 @@ kbd{font:600 .78em/1 var(--sans);border:1px solid var(--line);border-bottom-widt
 .pm-snap{fill:none;stroke:var(--accent);stroke-width:.75;opacity:.45}
 .pm-ga{fill:none;stroke:var(--gold2);stroke-width:1;stroke-dasharray:4 3}
 .pm-gal{font:italic 600 11px var(--serif);fill:var(--gold2);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.pm-arc{fill:none;stroke:var(--accent);stroke-width:1.25}
+.pm-ref{stroke:var(--muted);stroke-width:.9;stroke-dasharray:1 3;stroke-linecap:round}
+.pm-ref.hit{stroke:var(--accent);stroke-width:1.2}
+.pm-refl{font:600 10px var(--sans);fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.pm-refl.hit{fill:var(--accent)}
 .hint{font:.84rem/1.4 var(--sans);color:var(--muted);margin:.7rem 0 0}
 
 /* phi box */
