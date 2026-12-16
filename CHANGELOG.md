@@ -2,6 +2,12 @@
 
 Phi Checker · Golden Calipers. Versions: the page and the release share the tag (`v1.0`); the extension's manifest says `1.0`, the desktop app `1.0.0`.
 
+## Unreleased
+
+- Corners are drawn as two short marks along the edges, with a transparent target, so nothing covers the start of a mark. The label of a 1 whose handle steps out from a corner now sits beyond the handle, not under it.
+- Pull a frame from any side: each edge is a pull zone (a golden frame stays golden, centered across the pull; a freed frame changes only that dimension; Shift frees a golden one). A strip is pulled from either end.
+- The frame's toolbar has a grip at its head: drag it to move the toolbar without moving the frame, click it to put the toolbar back. A narrow frame (under 56 px high) no longer loses its toolbar; it sits just beyond the right edge. New state keys `rx` and `ry`.
+
 ## 1.0 (December 16, 2026)
 
 The first release. Notes for the GitHub release: [docs/release-notes/v1.0.md](docs/release-notes/v1.0.md).
