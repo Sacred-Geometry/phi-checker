@@ -53,7 +53,7 @@ The page loads seven classic scripts, in this order. The extension loads the fir
 
 ## Data formats
 
-**`data/install.json` (S13).** The Get it section's links. `extensionZip`: the address of the extension zip, always `https://github.com/Sacred-Geometry/phi-checker/releases/latest/download/phi-checker-extension.zip` (the release workflow attaches that fixed name). `releases`: the latest release page, where the desktop installers are. `stores`: `chrome`, `edge`, `firefox`, each `null` until the listing is live, then its https address; a store button appears on the page for each address set. The validator checks the shape.
+**`data/install.json` (S13).** The Get it section's links. `extensionZip`: the address of the extension zip, always `https://github.com/Sacred-Geometry/phi-checker/releases/latest/download/phi-checker-extension.zip` (the release workflow attaches that fixed name). `releases`: the latest release page, where the desktop installers are. `privacy`: the address of the privacy page (`privacy.html`), which the store forms ask for. `stores`: `chrome`, `edge`, `firefox`, each `null` until the listing is live, then its https address; a store button appears on the page for each address set. The validator checks the shape.
 
 The page has no data files yet. The exact powers of Φ are not stored: `js/phi-core.js` works them out exactly, in BigInt, for any n, and the validator checks them against its own BigInt recomputation. The feature list and the page text will move to `data/*.json` later, and each format will be documented here when its file is added.
 
@@ -68,7 +68,7 @@ The extension's options are kept in the extension's own IndexedDB (database `phi
 ## Offline use and releases (S13)
 
 - `sw.js` is the service worker: it keeps the files in its `FILES` list (bump `CACHE` when any of them changes) and answers this site's own requests from them, refreshing in the background; it never touches another origin. `manifest.webmanifest` and `icons/` make the page installable. A new script, stylesheet or image the page loads must be added to `FILES`, or the validator fails.
-- `js/install.js` (page only) registers the worker, handles the browser's install prompt and reads `data/install.json`.
+- `js/install.js` (page only) registers the worker, shows the update notice when a new worker takes over, handles the browser's install prompt and reads `data/install.json`.
 - A dropped-in, pasted or chosen image replaces the temple in the demo (`pic` in `js/demo.js`). It is read through a local blob address and never stored or sent.
 - Tag `v<extension version>` (it must match `extension/manifest.json`): `.github/workflows/extension-release.yml` zips `extension/` and attaches `phi-checker-extension.zip`, the versioned zip and a checksum file to the draft release, next to the desktop installers.
 

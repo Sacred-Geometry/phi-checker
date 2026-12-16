@@ -1,22 +1,21 @@
 # Handoff · Phi Checker (Stage 2)
 
-Updated Dec 16, 2026, at the end of S13 ([PR #16](https://github.com/Sacred-Geometry/phi-checker/pull/16), a draft into `stage2` for the owner to merge).
+Updated Dec 16, 2026, at the end of S14 (a draft PR into `stage2` for the owner to merge).
 
 ## State
-The demo page runs the shared core files in `js/` (APIs in `CONTRIBUTING.md`): frame, powers of φ, opacity, marks, strips with symbol menus, measuring, golden figures, the magnifier and the tolerance note. `extension/` (S12) is the Manifest V3 extension; `desktop/` (S20) is the Tauri overlay app.
+The demo page runs the shared core files in `js/` (APIs in `CONTRIBUTING.md`): frame, powers of φ, opacity, marks, strips with symbol menus, measuring, golden figures, the magnifier and the tolerance note. `extension/` (S12) is the Manifest V3 extension; `desktop/` (S20) is the Tauri overlay app. S13 added the offline web app (`sw.js`, `manifest.webmanifest`, `js/install.js`), pictures and the Install buttons.
 
-## This session (S13)
-- **Offline web app:** `sw.js` (stale while revalidate, own origin only), `manifest.webmanifest`, `icons/`, `js/install.js` (registers the worker, install prompt, offline status). Bump `CACHE` in `sw.js` when a listed file changes.
-- **Pictures:** drop, paste or choose an image; it replaces the temple, snaps at its corners and edges, works with the magnifier, never stored or sent.
-- **Install buttons (D5):** extension zip with load-unpacked steps; store buttons appear from `data/install.json` when a store address is set (all `null`); desktop buttons link to the latest release.
-- **Release:** `.github/workflows/extension-release.yml` zips `extension/` on each `v*` tag (tag must match the manifest version) onto the draft release.
-- **Validator check 9:** the service worker list must cover every file the page loads; manifest and install data; local files named in extension pages (I50).
+## This session (S14)
+- **Privacy page:** `privacy.html` (page shell, kept offline). Linked from the page footer, the extension options page and README, `data/install.json` (`privacy`) and `docs/STORE-LISTING.md`, which holds the text for the store forms (S15).
+- **I58 update notice:** `js/install.js` shows a "newer version is ready" bar with Reload and Later when a new service worker takes over a page that already had one (not on the first install). Checked in real Chromium.
+- **I59 install prompt:** seen in real headed Chromium (under a virtual display): `beforeinstallprompt` fires, the Install button calls `prompt()`, the page loads offline. Accepting the dialog and the installed window were not seen (can't be automated).
+- **Validator:** checks the privacy page, its links, the update-bar ids and that `sw.js` lists `privacy.html`.
+- **Outside audits (milestone):** NVIDIA (nemotron-3-ultra) ran; one note held up and is fixed (the service worker kept every same-origin GET; now only its own folder). OpenRouter's free models were rate-limited or returned nothing on five tries: not run.
 
 ## Known problems
-- The zip link 404s until the first release is published (the tag workflows have not run yet).
-- Not tried on a real phone, real Safari or Firefox; the install prompt was not seen in a real browser (headless only).
-- No "update available" notice when a new service worker takes over.
+- The zip link 404s until the first release is published.
+- Not tried on a real phone, real Safari or Firefox; install dialog not accepted in a real browser.
 - From earlier steps: Windows/macOS/Wayland desktop untested, escape in a frame menu, no real Firefox or trackpad test.
 
 ## Next
-S14 Privacy page and outside audit (Sonnet · medium). Run the NVIDIA and OpenRouter audits there (milestone); none was run in S13.
+S15 List the extension in the stores (owner, with chat); use `docs/STORE-LISTING.md`. Then S16 Release. Re-run the OpenRouter audit before the release.

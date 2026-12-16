@@ -1,9 +1,9 @@
 // Phi Checker service worker (S13): keeps the demo page and its files so it opens with no connection.
 // It only reads this site's own files: nothing is fetched from anywhere else, and nothing the tool sees is stored here.
 // Bump CACHE when any listed file changes; tools/validate.mjs checks that the list names every file the page loads.
-const CACHE = "phi-checker-v1";
+const CACHE = "phi-checker-v2";
 const FILES = [
-  "./", "index.html", "css/phi-checker.css",
+  "./", "index.html", "privacy.html", "css/phi-checker.css",
   "js/phi-core.js", "js/golden.js", "js/overlay.js", "js/measure.js", "js/magnifier.js", "js/reach.js", "js/demo.js", "js/install.js",
   "data/install.json", "manifest.webmanifest", "favicon.svg",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png",
@@ -19,6 +19,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== "GET" || u.origin !== self.location.origin) return;
+  if (!u.pathname.startsWith(new URL(self.registration.scope).pathname)) return; // only this app's own folder is kept (outside audit)
   e.respondWith(caches.open(CACHE).then(async (c) => {
     const hit = await c.match(r, { ignoreSearch: true });
     const net = fetch(r).then((res) => { if (res && res.ok) c.put(r, res.clone()); return res; }).catch(() => null);
