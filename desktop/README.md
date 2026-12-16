@@ -6,9 +6,9 @@ The golden frame over any app or the desktop: a transparent window that stays on
 
 Download the installer for your system from the repository's Releases page, and check it against `SHA256SUMS.txt` there if you like (`sha256sum <file>` on Linux, `shasum -a 256 <file>` on macOS, `Get-FileHash <file>` in PowerShell on Windows).
 
-- **Windows 10 and 11:** `Phi Checker_<version>_x64-setup.exe` (or the `.msi`). It needs Microsoft's WebView2, which Windows 11 and current Windows 10 already have; on a system without it, the installer downloads it from Microsoft.
-- **macOS 10.15 or later** (Apple silicon and Intel in one app): open the `.dmg` and drag Phi Checker to Applications.
-- **Linux:** the `.deb` (Debian, Ubuntu), the `.rpm` (Fedora, openSUSE) or the `.AppImage` (any distribution: make it executable with `chmod +x`, then run it). It needs WebKitGTK 4.1, which the `.deb` and `.rpm` pull in.
+- **Windows 10 and 11:** `phi-checker-windows-setup.exe` (or `phi-checker-windows.msi`). It needs Microsoft Edge WebView2, which Windows 11 and current Windows 10 already have. On a system without it, the installer (not the app) downloads Microsoft's WebView2 runtime once, from Microsoft, while it installs (decision D9: this keeps the installer a few MB instead of about 130 MB more). Phi Checker sends nothing with that download.
+- **macOS 10.15 or later** (Apple silicon and Intel in one app): open `phi-checker-macos.dmg` and drag Phi Checker to Applications.
+- **Linux:** `phi-checker-linux.deb` (Debian, Ubuntu), `phi-checker-linux.rpm` (Fedora, openSUSE) or `phi-checker-linux.AppImage` (any distribution: make it executable with `chmod +x`, then run it). It needs WebKitGTK 4.1, which the `.deb` and `.rpm` pull in.
 
 ### If the system warns that the app is not signed (I4)
 
@@ -28,7 +28,7 @@ Signing needs a paid certificate on Windows and an Apple Developer account on ma
 
 ## Privacy and permissions
 
-- **No network access at all.** The app loads only its own bundled files; its content security policy allows no outside address (only the app's own internal channel between the page and the shell). There is no updater, no telemetry and no crash reporting. New versions come from the Releases page when you choose.
+- **No network access at all.** The app loads only its own bundled files (the one download is the Windows installer's, above, and only where WebView2 is missing); its content security policy allows no outside address (only the app's own internal channel between the page and the shell). There is no updater, no telemetry and no crash reporting. New versions come from the Releases page when you choose.
 - **The screen is read only for the magnifier**, and only at the moments above. The picture stays in memory and is dropped when the magnifier turns off; nothing is written to disk or sent anywhere.
 - **macOS asks for Screen Recording permission** the first time the magnifier turns on. Without it the magnifier shows the frame alone; allow it in **System Settings › Privacy & Security › Screen Recording**, then turn the magnifier on again.
 - The frame's position, size and settings are kept in the app's own storage on this computer.

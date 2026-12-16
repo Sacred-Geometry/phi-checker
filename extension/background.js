@@ -13,7 +13,8 @@ const Reach = globalThis.PhiReach, Prefs = globalThis.PhiPrefs;
 const FILES = ["js/phi-core.js", "js/golden.js", "js/overlay.js", "js/measure.js", "js/magnifier.js", "content.js"];
 const TITLE = "Phi Checker: show or hide the golden frame";
 
-api.action.onClicked.addListener((tab) => { start(tab).catch(() => {}); });
+// A failure is logged to the extension's own console (I64): open the extension's service worker inspector to read why nothing appeared.
+api.action.onClicked.addListener((tab) => { start(tab).catch((e) => console.warn("Phi Checker could not start on this tab:", e)); });
 
 // Pages the browser keeps closed to extensions, when the tab gives no address to check against
 const BUILT_IN = Reach.cantDraw("chrome://settings/");
@@ -27,6 +28,7 @@ async function start(tab) {
     await inject(tab.id);
     await clear(tab.id);
   } catch (e) {
+    console.warn("Phi Checker could not draw on this tab:", e && e.message || e);
     await blocked(tab, why || BUILT_IN);
   }
 }
