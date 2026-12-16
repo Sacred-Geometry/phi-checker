@@ -49,6 +49,7 @@ Part of the Sacred Geometry pages with [Golden Section](https://github.com/Sacre
 - No build step. Static HTML, CSS and JavaScript served from the root of `main`. A library only if vendored into the repo (no CDN calls, unlike the other pages).
 - Content and exact values live in data files; document every data format in `CONTRIBUTING.md`.
 - Fast and readable on a 375 px phone and in dark mode; every control works from the keyboard.
+- `extension/js/` holds byte-for-byte copies of the shared core files: after changing any of them, run `node tools/sync-extension.mjs` (the validator fails when they differ).
 - Search large files and read only the ranges you need.
 - The repo is public and open source: no personal information in files, commit messages, branch names or PRs.
 

@@ -1,23 +1,26 @@
 # Handoff · Phi Checker (Stage 2)
 
-Updated Dec 16, 2026, at the end of S11 ([PR #13](https://github.com/Sacred-Geometry/phi-checker/pull/13), a draft into `stage2` that the owner still has to merge). Phase 2 (Instruments) is complete.
+Updated Dec 16, 2026, at the end of S12 ([PR #14](https://github.com/Sacred-Geometry/phi-checker/pull/14), a draft into `stage2` for the owner to merge). Phase 3 has started.
 
 ## State
-The demo page loads `js/phi-core.js`, `js/golden.js`, `js/overlay.js`, `js/measure.js`, `js/magnifier.js`, `js/reach.js` and `js/demo.js`. APIs and state keys are in `CONTRIBUTING.md`.
-- Frame, powers of φ, opacity, extended marks, strips with symbol menus, click-to-measure with snapping, golden circles, triangles, spiral, pentagon, magnifier, the golden angle and its angle tool (S1–S10, S21).
-- **Tolerance note (S11):** the Size and screen box and the Exact ratios section say that browser zoom and the screen's pixel density change a CSS pixel, that a page can't read the zoom alone, and show the device pixels per CSS pixel this window sees. Ratios are exact (recomputed, checked to 1e-12); lengths are relative to the screen. The Yin Yang Generator's screen check is linked in both places.
-- Validator (`node tools/validate.mjs`) also checks the screen check link and the zoom wording.
+The demo page runs `js/phi-core.js`, `golden.js`, `overlay.js`, `measure.js`, `magnifier.js`, `reach.js` and `demo.js` (APIs in `CONTRIBUTING.md`): frame, powers of φ, opacity, marks, strips with symbol menus, measuring (points and angle), golden figures, the magnifier and the tolerance note.
+- **Extension (S12):** `extension/` is one Manifest V3 folder for Chromium browsers and Firefox. It has `activeTab` and `scripting` only, CSP `script-src 'self'` and `connect-src 'none'`, and runs byte-for-byte copies of the core files in `extension/js/`. The toolbar button or Alt+Shift+P toggles it. Where it can't draw, it shows `PhiReach.cantDraw`'s reason in a popup. It measures with page snapping, and its magnifier works on a picture of the visible tab with a pixel readout. Options are kept in its own IndexedDB. Install steps are in `extension/README.md`.
+- Tools: `sync-extension.mjs` (copy the shared files), `pack-extension.mjs` (zip to `dist/`), and `validate.mjs`, which also checks the manifest, CSP, named files, copies and outside addresses.
 
-## This session (S11)
-- Wording and link above; the validator checks added.
-- Milestone audit (NVIDIA and OpenRouter free, public code only): three notes fixed (`??` for snap reach, the magnifier's contenteditable check, `clip-path` on visually hidden text). The rest were dismissed; reasons are in PR #13.
-- Headless Chromium at 1280 px light and 375 px dark: no console errors, no outside requests. Magnifier not re-driven after the audit fixes (syntax-checked and loads clean).
+## This session (S12)
+- Extension, options page and blocked popup.
+- Overlay: viewport size when fixed (I20), strip grip (I22), `frameTools`, icons without `innerHTML`.
+- Magnifier: spoken on and off (I44), `overlay()` and `read()` on the capture source (I36), a steadier wheel sum.
+- Checked:
+  - Headless Chromium with the extension loaded (measure, angle, a real tab capture at 150% zoom, grip, blocked popup, options).
+  - `web-ext lint`: 0 errors.
+  - The demo page at 1280 and 375 px: clean.
 
 ## Known problems
-- The first click after turning measuring on is lost (carried from S21; see the ledger).
-- With the vertex at a corner of the golden field, part of the angle figure can fall outside the drawing.
-- Magnifier's live status isn't announced when the loupe appears; the wheel-step timing is unmeasured on a real trackpad.
-- The capture source and the extension await S12; not tried on a real phone.
+- Not tried in a real Firefox, on a real HiDPI screen, with a real trackpad (I45) or on a phone.
+- The overlay hides for two frames on each recapture after a scroll, which flickers.
+- No N / Shift+N corner jumping in the extension's keyboard measuring.
+- The demo's first click after turning measuring on is still lost (from S21).
 
 ## Next
-S12 Browser extension, Manifest V3 (Opus · high). Phase 3 starts there.
+S20 Desktop overlay app (Opus · high), then S13 Offline use and the Download and Install buttons, which put the extension's install wording (I2) on the page.
