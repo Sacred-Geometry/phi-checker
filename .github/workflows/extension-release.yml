@@ -1,0 +1,55 @@
+name: Extension zip
+
+# On each tag v*, zips extension/ (one zip for Chromium browsers and Firefox) and attaches it to the draft GitHub Release for the
+# owner to publish. The page's "Download the zip" button points at releases/latest/download/phi-checker-extension.zip.
+# Run by hand (Actions › Extension zip › Run workflow) for a test zip kept as a workflow artifact.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Check, sync and pack
+        run: |
+          node tools/sync-extension.mjs
+          git diff --exit-code -- extension || { echo "extension/js was out of sync with js/"; exit 1; }
+          node tools/validate.mjs --quiet
+          node tools/pack-extension.mjs
+          V=$(node -p "require('./extension/manifest.json').version")
+          cp "dist/phi-checker-extension-$V.zip" dist/phi-checker-extension.zip
+          (cd dist && sha256sum phi-checker-extension.zip "phi-checker-extension-$V.zip" > SHA256SUMS-extension.txt)
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+      - name: The tag must match the manifest version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          [ "${GITHUB_REF_NAME#v}" = "$VERSION" ] || { echo "Tag $GITHUB_REF_NAME does not match extension version $VERSION"; exit 1; }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: phi-checker-extension
+          path: dist/*
+          retention-days: 7
+      - name: Attach to the draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Release notes from docs/release-notes/<tag>.md when it exists (the desktop workflow uses the same file)
+          N="docs/release-notes/$GITHUB_REF_NAME.md"
+          if [ -f "$N" ]; then set -- --notes-file "$N"; else set -- --notes "Browser extension zip (load unpacked; steps on the page) and desktop installers."; fi
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "Phi Checker $GITHUB_REF_NAME" "$@" || gh release view "$GITHUB_REF_NAME" >/dev/null
+          gh release upload "$GITHUB_REF_NAME" dist/phi-checker-extension.zip "dist/phi-checker-extension-$VERSION.zip" dist/SHA256SUMS-extension.txt --clobber

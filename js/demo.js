@@ -1,24 +1,15 @@
-// Phi Checker demo page: the instrument drawn over a temple front, the Φ box, the ladder and the feature list.
-// S3 keeps the settled artifact's script as one file. S4 splits the phi math into js/phi-core.js and the frame into js/overlay.js.
+// Phi Checker demo page: the temple front under the overlay, the dock, measuring, the loupe, the Φ box, the ladder
+// and the feature list. The phi math is in js/phi-core.js and the frame in js/overlay.js; both load before this file.
 {
-const PHI = (1 + Math.sqrt(5)) / 2, phi = PHI - 1, NS = "http://www.w3.org/2000/svg";
+const C = window.PhiCore, M = window.PhiMeasure, PHI = C.PHI, phi = C.phi, NS = "http://www.w3.org/2000/svg";
 const $ = (id) => document.getElementById(id);
 const store = { get(k, d) { try { const v = localStorage.getItem("phiChecker." + k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem("phiChecker." + k, JSON.stringify(v)); } catch {} } };
 
-// exact powers: Φ^n = (L_n + F_n √5) / 2
-// F(-k) = (-1)^(k+1) F(k), L(-k) = (-1)^k L(k)
-function fibLuc(n) { let f0 = 0, f1 = 1, l0 = 2, l1 = 1; const k = Math.abs(n); for (let i = 0; i < k; i++) { [f0, f1] = [f1, f0 + f1]; [l0, l1] = [l1, l0 + l1]; } if (n < 0 && k % 2 === 0) f0 = -f0; if (n < 0 && k % 2 === 1) l0 = -l0; return { F: f0, L: l0 }; }
-const powVal = (n) => { const { F, L } = fibLuc(n); return (L + F * Math.sqrt(5)) / 2; };
-const sup = (n) => String(n).split("").map((c) => "⁰¹²³⁴⁵⁶⁷⁸⁹"["0123456789".indexOf(c)] || "").join("");
-const pname = (n) => n === 0 ? "1" : n === 1 ? "Φ" : n === -1 ? "φ" : n > 0 ? "Φ" + sup(n) : "φ" + sup(-n);
-const exactText = (n) => { const { F, L } = fibLuc(n); if (n === 0) return "1"; const fs = F === 0 ? "" : (F > 0 ? " + " : " − ") + (Math.abs(F) === 1 ? "" : Math.abs(F)) + "√5"; return "(" + L + fs + ") / 2"; };
-const nearest = (r) => { const n = Math.round(Math.log(r) / Math.log(PHI)); const v = powVal(n); return { n, v, gap: (r / v - 1) * 100 }; };
-
 // ---------- ladder ----------
 {
-  const rows = []; for (let n = 4; n >= -4; n--) rows.push(n);
-  const max = powVal(4);
-  $("ladder").innerHTML = rows.map((n) => `<div class="rung${n === 0 ? " one" : ""}"><span class="p">${pname(n)}</span><span class="t" style="width:${(powVal(n) / max * 100).toFixed(2)}%"></span><span class="x">${exactText(n)}</span><span class="d num">${powVal(n).toFixed(10)}</span></div>`).join("");
+  // bars on a log scale: each rung is one equal step longer, a factor of Φ
+  const lo = -4, hi = 4, rows = []; for (let n = hi; n >= lo; n--) rows.push(C.power(n));
+  $("ladder").innerHTML = rows.map((p) => `<div class="rung${p.n === 0 ? " one" : ""}"><span class="p">${p.label}</span><span class="t" style="width:${((p.n - lo + 1) / (hi - lo + 1) * 100).toFixed(2)}%"></span><span class="x">${p.text}</span><span class="d num">${p.value.toFixed(10)}</span></div>`).join("");
 }
 
 // ---------- features ----------
@@ -29,8 +20,8 @@ const nearest = (r) => { const n = Math.round(Math.log(r) / Math.log(PHI)); cons
     ["Φ", "Powers of φ", "Slide the 1 along an edge and the labels step up or down the scale: φ², φ, 1, Φ, Φ², Φ³ and on."],
     [ic('<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" opacity=".55"/>'), "Opacity and extended marks", "See through the frame to what is under it, and run each mark on as a guide line, square to the edge it measures."],
     [ic('<rect x="2" y="10" width="20" height="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9.6 10v4M14.4 10v4" stroke="currentColor"/>'), "Minimize to a strip", "A long, narrow ruler across or down the screen. Labels condense to symbols that name themselves on hover and open a menu on a click."],
-    [ic('<g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M6.7 16.6L17.3 7.4"/></g>'), "Click to measure", "Click point after point, snapping to corners nearby, then Measure: each length, each ratio, the nearest power of Φ and how far off it is."],
-    [ic('<g fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="3.8"/></g>'), "Golden circles, triangles, spirals", "Concentric rings growing by Φ outward and shrinking by φ inward, the golden triangle and its gnomon, and the golden spiral, turning clockwise."],
+    [ic('<g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M6.7 16.6L17.3 7.4"/></g>'), "Click to measure", "Click point after point, snapping to corners and edges (Shift for a free point), then Measure: each length, each ratio, the nearest power of Φ and how far off it is, and each corner's angle against the golden angle. Switch to Angle to set a vertex and two arms and read the angle between them against 137.51° and its partner 222.49°, in degrees and percent. Copy the results as text."],
+    [ic('<g fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="3.8"/></g>'), "Golden circles, triangles, spirals", "Concentric rings growing by Φ outward and shrinking by φ inward, the golden triangle and gnomon with their nested cuts, the golden spiral in quarter turns or the true logarithmic one, and the pentagon with its pentagram. Each moves and scales with the frame."],
     [ic('<g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6" stroke-linecap="round"/></g>'), "Magnifier", "A loupe on the cursor or just beside it, from 2× to 13×, stepped with + and −."],
     [ic('<path d="M4 20h16M7 20V9l5-5 5 5v11" fill="none" stroke="currentColor" stroke-width="1.5"/>'), "For design and building", "Check a layout, a logo, a facade or a photograph against the golden scale, at the size you see it."],
   ];
@@ -56,208 +47,250 @@ const nearest = (r) => { const n = Math.round(Math.log(r) / Math.log(PHI)); cons
 
 // ---------- the instrument ----------
 const stage = $("stage"), scene = $("scene"), world = $("world");
-const DEF = { x: 0.13, y: 0.13, w: 0.74, unit: 0, shape: "frame", op: 16, ext: false, more: false, free: false, circles: false, tri: false, spiral: false, zoom: 3, at: "off" };
-const S = Object.assign({}, DEF, store.get("state", {}));
-let W = 800, H = 494, measuring = false, pts = [], loupeOn = false, hover = null, snaps = [];
+const PAGE_DEF = { zoom: 3, at: "off", guides: true, refs: false, mode: "points" };
+const ZOOMS = [2, 3, 5, 8, 10, 13];
+const saved = store.get("state", {});
+const P = { zoom: [2, 3, 5, 8, 10, 13].includes(saved.zoom) ? saved.zoom : PAGE_DEF.zoom, at: saved.at === "on" ? "on" : PAGE_DEF.at, guides: typeof saved.guides === "boolean" ? saved.guides : PAGE_DEF.guides, refs: saved.refs === true, mode: saved.mode === "angle" ? "angle" : "points" };
+let W = 800, H = 494, measuring = false, lp = null, hover = null, ov = null, mg = null;
+// measuring: the chain of kept points { x, y, kind, label }, what the next click would keep (mh), and what a click may snap to (cand)
+let dragI = -1, pts = [], mh = null, cand = { points: [], segs: [], circles: [] }, kc = null, shown = false;
 
 function el(tag, a, parent) { const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (parent) parent.appendChild(n); return n; }
-const save = () => store.set("state", { x: S.x, y: S.y, w: S.w, h: S.h, unit: S.unit, shape: S.shape, op: S.op, ext: S.ext, more: S.more, free: S.free, circles: S.circles, tri: S.tri, spiral: S.spiral, zoom: S.zoom, at: S.at });
-
-// frame in px
-function frame() {
-  const w = S.w * W, h = S.shape === "frame" ? (S.h ? S.h * H : w / PHI) : S.shape === "h" ? 30 : w;
-  if (S.shape === "v") return { x: S.x * W, y: S.y * H, w: 30, h: Math.min(H * 0.92, S.w * W / PHI * PHI) };
-  return { x: S.x * W, y: S.y * H, w, h };
-}
-// the unit (length called 1) in px: short side × Φ^unit
-function unitPx(f) { const base = S.shape === "frame" ? Math.min(f.w, f.h) : (S.shape === "h" ? f.w : f.h) * phi; return base * powVal(S.unit); }
+const save = () => { if (ov) store.set("state", Object.assign(ov.get(), P)); };
 
 // ---------- temple front (drawn for this page) ----------
+// Every shape drawn here is also a snap target: its corners and its edges (the sun: its rim and its center).
 function drawScene(g) {
-  snaps = [];
+  cand = { points: [], segs: [], circles: [] };
+  const box = (x, y, w, h, label) => M.boxTargets([{ x, y, width: w, height: h, label }], cand);
+  const poly = (ps, label) => ps.forEach((p, i) => { const q = ps[(i + 1) % ps.length]; cand.points.push({ x: p[0], y: p[1], label: label + " corner" }); cand.segs.push({ x1: p[0], y1: p[1], x2: q[0], y2: q[1], label: label + " edge" }); });
   const gw = Math.min(W * 0.74, H * 0.78 * PHI), gh = gw / PHI, gx = (W - gw) / 2, gy = H * 0.08 + (H * 0.84 - gh) / 2;
   el("rect", { x: 0, y: gy + gh, width: W, height: H - gy - gh, class: "st-ground" }, g);
   el("circle", { cx: gx + gw * 0.82, cy: gy + gh * 0.16, r: gh * 0.2, class: "st-sun" }, g);
+  cand.segs.push({ x1: 0, y1: gy + gh, x2: W, y2: gy + gh, label: "ground line" });
+  cand.circles.push({ cx: gx + gw * 0.82, cy: gy + gh * 0.16, r: gh * 0.2, label: "rim of the sun" }); cand.points.push({ x: gx + gw * 0.82, y: gy + gh * 0.16, label: "center of the sun" });
   // heights: pediment φ³, entablature φ⁵, columns φ, steps φ⁶ of the whole (φ³ + φ⁵ + φ + φ⁶ = 1)
-  const ped = gh * phi ** 3, ent = gh * phi ** 5, base = gh * phi ** 6;
+  const ped = gh * C.value(-3), ent = gh * C.value(-5), base = gh * C.value(-6);
   const colTop = gy + ped + ent, colBot = colTop + gh * phi;
-  // pediment
   el("path", { d: `M${gx} ${gy + ped}L${gx + gw / 2} ${gy}L${gx + gw} ${gy + ped}Z`, class: "st-stone" }, g);
+  poly([[gx, gy + ped], [gx + gw / 2, gy], [gx + gw, gy + ped]], "pediment");
   el("path", { d: `M${gx + gw * 0.1} ${gy + ped * 0.86}L${gx + gw / 2} ${gy + ped * 0.18}L${gx + gw * 0.9} ${gy + ped * 0.86}Z`, class: "st-line" }, g);
-  el("rect", { x: gx, y: gy + ped, width: gw, height: ent, class: "st-stone" }, g);
+  poly([[gx + gw * 0.1, gy + ped * 0.86], [gx + gw / 2, gy + ped * 0.18], [gx + gw * 0.9, gy + ped * 0.86]], "inner pediment");
+  el("rect", { x: gx, y: gy + ped, width: gw, height: ent, class: "st-stone" }, g); box(gx, gy + ped, gw, ent, "entablature");
   el("rect", { x: gx, y: gy + ped + ent * 0.62, width: gw, height: ent * 0.38, class: "st-shade" }, g);
-  // columns
   const n = 6, cw = gw * 0.072, gap = (gw * 0.9 - n * cw) / (n - 1), c0 = gx + gw * 0.05;
   for (let i = 0; i < n; i++) {
     const cx = c0 + i * (cw + gap);
-    el("rect", { x: cx - cw * 0.12, y: colTop, width: cw * 1.24, height: cw * 0.28, class: "st-stone" }, g);
-    el("rect", { x: cx, y: colTop + cw * 0.28, width: cw, height: colBot - colTop - cw * 0.28, class: "st-col" }, g);
+    el("rect", { x: cx - cw * 0.12, y: colTop, width: cw * 1.24, height: cw * 0.28, class: "st-stone" }, g); box(cx - cw * 0.12, colTop, cw * 1.24, cw * 0.28, "capital " + (i + 1));
+    el("rect", { x: cx, y: colTop + cw * 0.28, width: cw, height: colBot - colTop - cw * 0.28, class: "st-col" }, g); box(cx, colTop + cw * 0.28, cw, colBot - colTop - cw * 0.28, "column " + (i + 1));
     el("rect", { x: cx + cw * 0.62, y: colTop + cw * 0.28, width: cw * 0.38, height: colBot - colTop - cw * 0.28, class: "st-shade" }, g);
-    snaps.push([cx, colBot], [cx + cw, colBot]);
   }
-  // steps
   const s3 = base / 3;
-  for (let i = 0; i < 3; i++) el("rect", { x: gx - i * gw * 0.018, y: colBot + i * s3, width: gw + i * gw * 0.036, height: s3, class: "st-stone" }, g);
-  snaps.push([gx, gy + ped], [gx + gw, gy + ped], [gx + gw / 2, gy], [gx, colTop], [gx + gw, colTop], [gx, colBot], [gx + gw, colBot], [gx - 2 * gw * 0.018, gy + gh], [gx + gw + 2 * gw * 0.018, gy + gh], [gx, gy + gh], [gx + gw, gy + gh]);
-  return { gx, gy, gw, gh };
+  for (let i = 0; i < 3; i++) { el("rect", { x: gx - i * gw * 0.018, y: colBot + i * s3, width: gw + i * gw * 0.036, height: s3, class: "st-stone" }, g); box(gx - i * gw * 0.018, colBot + i * s3, gw + i * gw * 0.036, s3, "step " + (i + 1)); }
 }
 
-// marks along a side: from (x0,y0) direction (dx,dy), length L, normal (nx,ny) pointing out
-function sideMarks(g, x0, y0, dx, dy, L, nx, ny, u, handle) {
-  const lo = S.more ? -6 : -2, hi = S.more ? 6 : 1;
-  for (let n = lo; n <= hi; n++) {
-    const d = u * powVal(n);
-    if (d > L + 0.5 || d < 6) continue;
-    const px = x0 + dx * d, py = y0 + dy * d, t = n === 0 ? 11 : 7;
-    if (S.ext) el("line", { x1: px - nx * 4000, y1: py - ny * 4000, x2: px + nx * 4000, y2: py + ny * 4000, class: "ov-ext" }, g);
-    el("line", { x1: px, y1: py, x2: px + nx * t, y2: py + ny * t, class: "ov-tick" + (n === 0 ? " one" : "") }, g);
-    const lx = px + nx * (t + 9) + (dx ? 0 : 0), ly = py + ny * (t + 9) + 4;
-    const tx = el("text", { x: lx, y: ly, "text-anchor": nx < 0 ? "end" : nx > 0 ? "start" : "middle", class: "ov-lab" + (n === 0 ? " one" : "") }, g);
-    tx.textContent = pname(n);
-    if (n === 0 && handle) { const h = el("circle", { cx: px, cy: py, r: 7, class: "ov-one" + (dy ? " v" : ""), "data-h": "one", "data-ax": dy ? "y" : "x" }, g); h.dataset.x0 = x0; h.dataset.y0 = y0; }
-  }
+// ---------- a dropped-in picture (S13) ----------
+// A screenshot or photo taken from a file, a drop or a paste stands in for the temple. It is read in this browser only, shown from a
+// local blob address, and never stored or sent; leaving the page lets it go. Its corners and edges are the snap targets.
+let pic = null;
+function drawPicture(g) {
+  cand = { points: [], segs: [], circles: [] };
+  el("image", { x: 0, y: 0, width: W, height: H, href: pic.url, preserveAspectRatio: "none" }, g);
+  M.boxTargets([{ x: 0, y: 0, width: W, height: H, label: "picture" }], cand);
 }
+function picStatus(t) { $("pic-s").textContent = t; }
+function setPicture(file) {
+  if (!file || !/^image\//.test(file.type)) { picStatus("That is not an image. Try a PNG, JPEG, WebP, GIF or SVG file."); return; }
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => {
+    if (pic) URL.revokeObjectURL(pic.url);
+    pic = { url, iw: im.naturalWidth || 1, ih: im.naturalHeight || 1, name: file.name || "pasted image" };
+    pts = []; mh = null; kc = null; shown = false; $("m-out").replaceChildren(); $("m-text").hidden = true;
+    $("pic-back").hidden = false; $("scene-t").textContent = "Your picture (" + pic.name + ") under a golden rectangle frame marked φ, 1 and Φ on each edge";
+    picStatus("Showing " + pic.name + ", " + pic.iw + " × " + pic.ih + " px. It stays in this browser. Measure it as the drawing.");
+    render(); counted();
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); picStatus("That file could not be read as an image."); };
+  im.src = url;
+}
+function clearPicture() {
+  if (!pic) return;
+  URL.revokeObjectURL(pic.url); pic = null; pts = []; mh = null; kc = null; shown = false; $("m-out").replaceChildren(); $("m-text").hidden = true;
+  $("pic-back").hidden = true; $("scene-t").textContent = SCENE_T; picStatus("Back on the temple front."); render(); counted();
+}
+const SCENE_T = $("scene-t").textContent;
+$("pic-file").addEventListener("change", (e) => { setPicture(e.target.files[0]); e.target.value = ""; });
+$("pic-back").addEventListener("click", clearPicture);
+stage.addEventListener("dragover", (e) => { if ([...(e.dataTransfer ? e.dataTransfer.types : [])].includes("Files")) { e.preventDefault(); stage.classList.add("drop"); } });
+stage.addEventListener("dragleave", () => stage.classList.remove("drop"));
+stage.addEventListener("drop", (e) => { stage.classList.remove("drop"); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) { e.preventDefault(); setPicture(f); } });
+document.addEventListener("paste", (e) => {
+  if (e.target && e.target.closest && e.target.closest("input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,[contenteditable]")) return;
+  const f = [...(e.clipboardData ? e.clipboardData.files : [])].find((x) => /^image\//.test(x.type)); if (f) { e.preventDefault(); setPicture(f); }
+});
 
-function spiralPath(x, y, w, h) {
-  let d = "", side = 0, started = false;
-  for (let i = 0; i < 10 && w > 1.5 && h > 1.5; i++) {
-    const s = Math.min(w, h); let a, b, c;
-    // clockwise: square at left, top, right, bottom of the remaining rectangle
-    if (side === 0) { a = [x, y + s]; b = [x + s, y]; x += s; w -= s; }
-    else if (side === 1) { a = [x, y]; b = [x + s, y + s]; y += s; h -= s; }
-    else if (side === 2) { a = [x + w, y]; b = [x + w - s, y + s]; w -= s; }
-    else { a = [x + s, y + h]; b = [x, y + h - s]; h -= s; }
-    if (!started) { d += `M${a[0]} ${a[1]}`; started = true; }
-    d += `A${s} ${s} 0 0 1 ${b[0]} ${b[1]}`;
-    side = (side + 1) % 4;
-  }
-  return d;
-}
-function spiralSquares(g, x, y, w, h) {
-  let side = 0;
-  for (let i = 0; i < 8 && w > 2 && h > 2; i++) {
-    const s = Math.min(w, h);
-    if (side === 0) { el("line", { x1: x + s, y1: y, x2: x + s, y2: y + h, class: "ov-sq" }, g); x += s; w -= s; }
-    else if (side === 1) { el("line", { x1: x, y1: y + s, x2: x + w, y2: y + s, class: "ov-sq" }, g); y += s; h -= s; }
-    else if (side === 2) { el("line", { x1: x + w - s, y1: y, x2: x + w - s, y2: y + h, class: "ov-sq" }, g); w -= s; }
-    else { el("line", { x1: x, y1: y + h - s, x2: x + w, y2: y + h - s, class: "ov-sq" }, g); h -= s; }
-    side = (side + 1) % 4;
-  }
-}
-
-function render() {
-  W = Math.max(300, stage.clientWidth); H = Math.round(W / PHI);
+// the scene under the frame: temple, then measuring points
+function renderScene() {
+  W = Math.max(300, stage.clientWidth); H = pic ? Math.max(120, Math.round(W * pic.ih / pic.iw)) : Math.round(W / PHI);
   scene.setAttribute("viewBox", `0 0 ${W} ${H}`); scene.setAttribute("width", W); scene.setAttribute("height", H);
   world.replaceChildren();
   el("rect", { x: 0, y: 0, width: W, height: H, style: "fill:var(--sky)" }, world);
-  drawScene(el("g", {}, world));
-  const f = frame(), u = unitPx(f), ov = el("g", { id: "ov" }, world);
-  // golden overlays first, under the frame
-  const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
-  if (S.circles) { const r0 = Math.min(f.w, f.h) / 2; for (let n = -4; n <= 3; n++) { const r = r0 * powVal(n); if (r > 2 && r < W * 1.2) el("circle", { cx, cy, r, class: "ov-ring" + (n === 0 ? " base" : "") }, ov); } }
-  if (S.tri && S.shape === "frame") {
-    // golden triangle: apex at top middle, legs : base = Φ, base on the bottom edge
-    const hgt = f.h, base = 2 * hgt * Math.tan(Math.PI / 10), bx = cx - base / 2;
-    const A = [cx, f.y], B = [bx + base, f.y + hgt], C = [bx, f.y + hgt];
-    el("path", { d: `M${A}L${B}L${C}Z`, class: "ov-tri" }, ov);
-    // nested: point D on AB with BD = base, splitting into a smaller golden triangle and a gnomon
-    let P = [A, B, C];
-    // apex X, base Y Z: the cut from Z meets XY at D with YD = XY·φ², leaving the golden triangle Z Y D and a gnomon
-    for (let i = 0; i < 6; i++) { const [X, Y, Z] = P, k = phi * phi, D = [Y[0] + (X[0] - Y[0]) * k, Y[1] + (X[1] - Y[1]) * k]; el("line", { x1: Z[0], y1: Z[1], x2: D[0], y2: D[1], class: "ov-tri" }, ov); P = [Z, Y, D]; }
+  if (pic) drawPicture(el("g", {}, world)); else drawScene(el("g", {}, world));
+  // the points are kept as fractions of the drawing, so a resize keeps them on what they measured
+  if (sized && (sized[0] !== W || sized[1] !== H)) { const kx = W / sized[0], ky = H / sized[1]; for (const p of pts) { p.x *= kx; p.y *= ky; } if (kc) kc = [kc[0] * kx, kc[1] * ky]; mh = null; }
+  sized = [W, H];
+  mg = el("g", { class: "pm" }, world);
+  drawMeasure();
+  if (shown) showResults();
+}
+let sized = null;
+// the chain, the preview of the next point and the golden-angle guides; drawn alone while the pointer moves
+function drawMeasure() {
+  if (!mg) return;
+  if (!measuring) { mg.replaceChildren(); return; }
+  // faint rings on the drawing's corners near the pointer, as a hint of where clicks snap
+  const near = mh ? cand.points.filter((q) => Math.hypot(q.x - mh.x, q.y - mh.y) < 70) : [];
+  if (P.mode === "angle") M.drawArms(mg, { v: pts[0], a: pts[1], b: pts[2], hover: dragI >= 0 ? null : mh, next: pts.length >= 3 ? "V · new angle" : "", guides: P.guides, refs: P.refs, marks: near, w: W });
+  else M.draw(mg, { points: pts, hover: mh, guides: P.guides, refs: P.refs, marks: near, w: W });
+}
+function render() { renderScene(); if (ov) ov.render(); }
+
+// ---------- readout ----------
+function readout(info) {
+  const r = $("read");
+  if (!ov || !ov.visible()) {
+    r.replaceChildren("Frame hidden. ");
+    const b = document.createElement("button"); b.type = "button"; b.className = "linkbtn"; b.textContent = "Show the frame";
+    b.addEventListener("click", () => ov.show(true));
+    r.append(b); return;
   }
-  if (S.spiral && S.shape === "frame") { spiralSquares(ov, f.x, f.y, f.w, f.h); el("path", { d: spiralPath(f.x, f.y, f.w, f.h), class: "ov-spiral" }, ov); }
-  // frame
-  const body = el("rect", { x: f.x, y: f.y, width: f.w, height: f.h, class: "ov-fill ov-body", "fill-opacity": S.op / 100, "data-h": "move" }, ov);
-  el("rect", { x: f.x, y: f.y, width: f.w, height: f.h, class: "ov-edge", "pointer-events": "none" }, ov);
-  if (S.shape === "frame") {
-    // golden cut lines inside the frame (the square and the smaller golden rectangle)
-    const s = Math.min(f.w, f.h);
-    if (f.w >= f.h) el("line", { x1: f.x + s, y1: f.y, x2: f.x + s, y2: f.y + f.h, class: "ov-sq", "pointer-events": "none" }, ov);
-    sideMarks(ov, f.x, f.y, 1, 0, f.w, 0, -1, u, true);                 // top, left to right
-    sideMarks(ov, f.x + f.w, f.y, 0, 1, f.h, 1, 0, u, false);           // right, top to bottom
-    sideMarks(ov, f.x + f.w, f.y + f.h, -1, 0, f.w, 0, 1, u, false);    // bottom, right to left
-    sideMarks(ov, f.x, f.y + f.h, 0, -1, f.h, -1, 0, u, true);          // left, bottom to top
-  } else if (S.shape === "h") { sideMarks(ov, f.x, f.y, 1, 0, f.w, 0, -1, u, true); sideMarks(ov, f.x, f.y + f.h, 1, 0, f.w, 0, 1, u, false); }
-  else { sideMarks(ov, f.x, f.y + f.h, 0, -1, f.h, -1, 0, u, true); sideMarks(ov, f.x + f.w, f.y + f.h, 0, -1, f.h, 1, 0, u, false); }
-  // corner handles
-  const cs = S.shape === "frame" ? [[f.x, f.y, "nw"], [f.x + f.w, f.y, "ne"], [f.x + f.w, f.y + f.h, "se"], [f.x, f.y + f.h, "sw"]] : S.shape === "h" ? [[f.x + f.w, f.y + f.h / 2, "e"]] : [[f.x + f.w / 2, f.y, "n"]];
-  for (const [hx, hy, k] of cs) el("rect", { x: hx - 6, y: hy - 6, width: 12, height: 12, rx: 2, class: "ov-h", "data-h": k, style: "cursor:" + (k === "e" ? "ew" : k === "n" ? "ns" : k === "nw" || k === "se" ? "nwse" : "nesw") + "-resize" }, ov);
-  // measuring
-  if (measuring) {
-    const mg = el("g", {}, world);
-    for (const [sx, sy] of snaps) el("circle", { cx: sx, cy: sy, r: 4, class: "snap" }, mg);
-    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; el("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: "ms-seg" }, mg); const t = el("text", { x: (a[0] + b[0]) / 2 + 6, y: (a[1] + b[1]) / 2 - 6, class: "ms-lab" }, mg); t.textContent = String.fromCharCode(64 + i) + String.fromCharCode(65 + i); }
-    pts.forEach(([x, y], i) => { el("circle", { cx: x, cy: y, r: 5, class: "ms-pt" }, mg); const t = el("text", { x: x + 8, y: y + 14, class: "ms-lab" }, mg); t.textContent = String.fromCharCode(65 + i); });
-  }
-  ov.setAttribute("tabindex", "0"); ov.setAttribute("role", "group");
-  ov.setAttribute("aria-label", "Phi Checker frame. Arrow keys move it, Shift with arrows moves further, plus and minus resize, [ and ] step the 1 along the scale.");
-  readout(f, u);
-  if (loupeOn && hover) moveLoupe(hover[0], hover[1]);
+  const f = info.frame, u = info.unitPx, s = info.state;
+  const parts = [];
+  if (s.shape === "frame") {
+    const ratio = f.w / f.h, nr = C.nearest(ratio);
+    parts.push(`Frame <b>${f.w.toFixed(1)} × ${f.h.toFixed(1)}</b> px`, `ratio <b>${ratio.toFixed(6)}</b>`,
+      nr.n === 1 && Math.abs(nr.gap) < 1e-9 ? `= <b>Φ</b>` : `≈ ${nr.label} (${nr.gap >= 0 ? "+" : ""}${nr.gapPercent.toFixed(2)}%)`);
+  } else parts.push(`Strip <b>${Math.max(f.w, f.h).toFixed(1)}</b> px long`);
+  parts.push(s.unit === 0 ? `1 = <b>${u.toFixed(1)}</b> px` : `1 at <b>${C.label(s.unit)}</b> = <b>${u.toFixed(1)}</b> px`);
+  // I1: a CSS pixel is not a fixed length; say what the tool sees
+  parts.push(`<span title="Device pixels per CSS pixel. Browser zoom and the screen change it; ratios between marks do not.">${info.dpr.toFixed(2)} screen px per px</span>`);
+  r.innerHTML = parts.join(" · ");
 }
 
-function readout(f, u) {
-  const r = f.w / f.h, nr = nearest(r);
-  const parts = S.shape === "frame"
-    ? [`Frame <b>${f.w.toFixed(1)} × ${f.h.toFixed(1)}</b> px`, `ratio <b>${r.toFixed(6)}</b>`, nr.n === 1 && Math.abs(nr.gap) < 1e-9 ? `= <b>Φ</b>` : `≈ ${pname(nr.n)} (${nr.gap >= 0 ? "+" : ""}${nr.gap.toFixed(2)}%)`]
-    : [`Strip <b>${Math.max(f.w, f.h).toFixed(1)}</b> px long`];
-  parts.push(`1 = <b>${u.toFixed(1)}</b> px`);
-  $("read").innerHTML = parts.join(" · ");
+// I10: the visible readout updates on every frame but is not a live region; a short spoken summary is set once a drag, key or switch settles
+let srTimer = 0;
+function speak() {
+  clearTimeout(srTimer);
+  srTimer = setTimeout(() => {
+    if (!ov || !ov.visible()) { $("read-sr").textContent = "Frame hidden."; return; }
+    const f = ov.frame(), s = ov.get(), r = f.w / f.h;
+    $("read-sr").textContent = (s.shape === "frame" ? `Frame ${f.w.toFixed(0)} by ${f.h.toFixed(0)} pixels, ratio ${r.toFixed(3)}. ` : `Strip ${Math.max(f.w, f.h).toFixed(0)} pixels long. `) +
+      `The 1 is at ${C.spoken(s.unit)}, ${ov.unitPx().toFixed(1)} pixels.`;
+  }, 400);
 }
 
-// ---------- pointer ----------
-let drag = null;
+// the strip's own toolbar carries these two page tools as symbols: measuring and the magnifier
+const stripTools = {
+  measure: { name: "Click to measure", on: () => measuring, items: [
+    { t: "switch", label: "Click to measure", get: () => measuring, set: (v) => setMeasure(v) },
+    { t: "acts", when: () => measuring, opts: [["Measure", () => $("m-run").click()], ["Undo", () => $("m-undo").click(), "Undo the last point"], ["Clear", () => $("m-clear").click()], ["Copy", () => $("m-copy").click(), "Copy the results as text"]] },
+    { t: "chips", label: "What to measure", opts: [["points", "Points"], ["angle", "Angle"]], get: () => P.mode, set: (v) => setMode(v) },
+    { t: "switch", label: "Golden angle guide", get: () => P.guides, set: (v) => setGuides(v) },
+    { t: "switch", label: "Guides at 36°, 72° and 108°", get: () => P.refs, set: (v) => setRefs(v) },
+    { t: "note", text: "Click point after point on the drawing. Clicks snap to corners and edges of the drawing and of the frame; hold Shift for a free point. Measure gives each length, each ratio, the nearest power of Φ and each corner's angle against the golden angle, below the drawing. In Angle mode, click a vertex and the ends of two arms: the angle between them against 137.51° and its partner 222.49°, in degrees and percent." } ] },
+  loupe: { name: "Magnifier", on: () => !!lp && lp.get().on, items: [
+    { t: "switch", label: "Magnifier on", get: () => !!lp && lp.get().on, set: (v) => lp.setOn(v) },
+    { t: "chips", label: "Magnification", opts: ZOOMS.map((z) => [z, z + "×"]), get: () => P.zoom, set: (z) => lp.setZoom(z) },
+    { t: "chips", label: "Where it sits", opts: [["on", "On the cursor"], ["off", "Beside it"]], get: () => P.at, set: (v) => lp.setAt(v) },
+    { t: "note", text: "+ and − step the magnification while it is on; so does Alt with the mouse wheel over the drawing." } ] },
+};
+
+ov = PhiOverlay.create({
+  container: stage,
+  state: saved,
+  size: () => ({ W, H }),
+  tools: stripTools,
+  onRender: (info) => { readout(info); if (lp) lp.refresh(); },
+  onCommit: (st) => { save(st); speak(); syncDock(); },
+  onHide: () => { speak(); readout(null); const b = $("read").querySelector("button"); if (b) b.focus(); },
+  onShow: () => {},
+});
+
+// ---------- pointer (scene: measuring and the loupe; the overlay handles its own drags) ----------
 const toLocal = (e) => { const b = scene.getBoundingClientRect(); return [(e.clientX - b.left) * W / b.width, (e.clientY - b.top) * H / b.height]; };
+// a press on the frame's own handles or toolbar (the overlay's host) moves the frame and sets no point
+const onFrame = (e) => ov && e.target === ov.host;
+// A press on the drawing sets a point. A press the overlay takes: on its toolbar or a menu, nothing; on one of its handles (the
+// corners, the 1), a point too if it ends without a drag, while the overlay keeps the press. A tap that the browser's touch
+// adjustment hands to a handle nearby, with nothing of the overlay under the finger, counts as a tap on the drawing.
+let press = null, swallow = false;
 stage.addEventListener("pointerdown", (e) => {
-  const p = toLocal(e), h = e.target.dataset && e.target.dataset.h;
-  if (measuring && h !== "one" && !(h && h !== "move")) { addPoint(p); return; }
-  if (!h) return;
-  e.preventDefault(); stage.setPointerCapture(e.pointerId);
-  const f = frame(); drag = { h, p, f, S0: { x: S.x, y: S.y, w: S.w, h: S.h, unit: S.unit } , el: e.target };
-});
-stage.addEventListener("pointermove", (e) => {
-  const p = toLocal(e); hover = p;
-  if (loupeOn) moveLoupe(p[0], p[1]);
-  if (!drag) return;
-  const dx = p[0] - drag.p[0], dy = p[1] - drag.p[1], f = drag.f, free = S.free || e.shiftKey;
-  if (drag.h === "move") { S.x = drag.S0.x + dx / W; S.y = drag.S0.y + dy / H; }
-  else if (drag.h === "one") {
-    const t = drag.el.dataset.ax === "x" ? (p[0] - f.x) : (f.y + f.h - p[1]);
-    const base = unitPx(f) / powVal(S.unit);
-    const k = Math.log(Math.max(4, t) / base) / Math.log(PHI);
-    S.unit = Math.max(-6, Math.min(6, Math.round(k)));
-  } else if (drag.h === "e") { S.w = Math.max(60, f.w + dx) / W; }
-  else if (drag.h === "n") { const nh = Math.max(60, f.h - dy); S.y = (f.y + f.h - nh) / H; S.w = nh / W; }
-  else {
-    const right = drag.h.includes("e"), bottom = drag.h.includes("s");
-    let nw = Math.max(48, f.w + (right ? dx : -dx)), nh = Math.max(30, f.h + (bottom ? dy : -dy));
-    if (!free) { if (Math.abs(dx) >= Math.abs(dy) * PHI) nh = nw / PHI; else nw = nh * PHI; S.h = 0; }
-    else S.h = nh / H;
-    S.w = nw / W;
-    S.x = (right ? f.x : f.x + f.w - nw) / W; S.y = (bottom ? f.y : f.y + f.h - nh) / H;
+  press = null; swallow = false;
+  if (!measuring || e.button !== 0) return;
+  const part = onFrame(e) ? ov.partAt(e.clientX, e.clientY) : null;
+  if (onFrame(e) && !part) { e.stopPropagation(); swallow = true; }     // keep an adjusted tap from the overlay, and its click too
+  if (!part) {
+    e.preventDefault();
+    // Angle: a press on a placed point picks it up, to drag it somewhere else
+    if (P.mode === "angle") {
+      const p = toLocal(e), reach = coarse() ? 22 : 11; let best = -1, bd = reach;
+      pts.forEach((q, i) => { const d = Math.hypot(q.x - p[0], q.y - p[1]); if (d < bd) { bd = d; best = i; } });
+      if (best >= 0) { dragI = best; mh = null; try { stage.setPointerCapture(e.pointerId); } catch (_) { /* capture is a nicety */ } status("Moving point " + ["V", "A", "B"][best] + ". Release to set it."); drawMeasure(); return; }
+    }
+    addPoint(snapAt(toLocal(e), e.shiftKey)); return;
   }
-  render();
+  if (part !== "ui") press = { p: toLocal(e), id: e.pointerId, shift: e.shiftKey };
+}, true);
+stage.addEventListener("click", (e) => { if (swallow && onFrame(e)) { e.stopPropagation(); e.preventDefault(); } swallow = false; }, true);
+stage.addEventListener("pointerup", (e) => {
+  const q = press; press = null;
+  if (!q || !measuring || e.pointerId !== q.id) return;
+  const p = toLocal(e); if (Math.hypot(p[0] - q.p[0], p[1] - q.p[1]) >= 4) return;
+  const k = snapAt(q.p, q.shift); addPoint(k); kc = [k.x, k.y];
+  stage.focus({ preventScroll: true });   // back to the drawing, so the keys go on measuring rather than moving or hiding the frame
 });
-const end = () => { if (drag) { drag = null; save(); } };
-stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end);
-stage.addEventListener("pointerleave", () => { hover = null; if (loupeOn) $("loupe").style.display = "none"; });
+const endDrag = () => { if (dragI < 0) return; dragI = -1; counted(); drawMeasure(); if (shown) showResults(); };
+stage.addEventListener("pointerup", endDrag); stage.addEventListener("pointercancel", endDrag); stage.addEventListener("lostpointercapture", endDrag);
+stage.addEventListener("pointermove", (e) => {
+  const p = toLocal(e); hover = p; lp.move(e.clientX, e.clientY);
+  if (dragI >= 0) { const q = snapAt(p, e.shiftKey); pts[dragI] = { x: q.x, y: q.y, kind: q.kind, label: q.label }; kc = [q.x, q.y]; drawMeasure(); if (shown) showResults(); return; }
+  if (measuring) { mh = onFrame(e) && e.buttons ? null : snapAt(p, e.shiftKey); drawMeasure(); }
+});
+stage.addEventListener("pointerleave", () => { hover = null; lp.hide(); if (measuring && document.activeElement !== stage) { mh = null; drawMeasure(); } });
+// Shift pressed or let go over the drawing: the preview follows at once
+const reSnap = (e) => { if (measuring && e.key === "Shift" && hover && document.activeElement !== stage) { mh = snapAt(hover, e.type === "keydown"); drawMeasure(); } };
+document.addEventListener("keydown", reSnap); document.addEventListener("keyup", reSnap);
 
-// keyboard on the frame
-scene.addEventListener("keydown", (e) => {
-  const k = e.key, st = e.shiftKey ? 10 : 1; let hit = true;
-  if (k === "ArrowLeft") S.x -= st / W; else if (k === "ArrowRight") S.x += st / W;
-  else if (k === "ArrowUp") S.y -= st / H; else if (k === "ArrowDown") S.y += st / H;
-  else if (k === "+" || k === "=") { S.w *= 1.03; if (S.h) S.h *= 1.03; } else if (k === "-" || k === "_") { S.w /= 1.03; if (S.h) S.h /= 1.03; }
-  else if (k === "[") S.unit = Math.max(-6, S.unit - 1); else if (k === "]") S.unit = Math.min(6, S.unit + 1);
-  else hit = false;
-  if (hit) { e.preventDefault(); render(); save(); const o = $("ov"); if (o) o.focus(); }
-});
 document.addEventListener("keydown", (e) => {
-  if (loupeOn && (e.key === "+" || e.key === "-") && document.activeElement && document.activeElement.closest && !document.activeElement.closest("#scene")) { stepZoom(e.key === "+" ? 1 : -1); }
   if (e.key === "Escape") { closeMenus(); if (measuring) setMeasure(false); }
 });
 
 // ---------- menus ----------
 const menus = [["b-powers", "m-powers"], ["b-look", "m-look"], ["b-shape", "m-shape"], ["b-loupe", "m-loupe"]];
+// the golden figures' menus are built from the overlay's own item lists, so the dock and a strip's toolbar offer the same options
+const figs = ov.figureTools(), figSync = [];
+for (const t of figs) {
+  const m = $("m-" + t.id); m.setAttribute("role", "dialog"); m.setAttribute("aria-label", t.name);
+  const h = document.createElement("h3"); h.textContent = t.name; m.append(h);
+  for (const it of t.items) {
+    let node, sync = null;
+    if (it.t === "switch") {
+      node = document.createElement("label"); const cb = document.createElement("input"); cb.type = "checkbox"; node.append(cb, document.createTextNode(" " + it.label));
+      cb.addEventListener("change", () => it.set(cb.checked)); sync = () => { cb.checked = !!it.get(); };
+    } else if (it.t === "chips") {
+      node = document.createElement("div"); const cap = document.createElement("p"); cap.textContent = it.label; const row = document.createElement("div"); row.className = "row"; row.setAttribute("role", "group"); row.setAttribute("aria-label", it.label);
+      const bs = it.opts.map(([v, text]) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = text; b.addEventListener("click", () => it.set(v)); row.append(b); return [v, b]; });
+      node.append(cap, row); sync = () => { for (const [v, b] of bs) b.setAttribute("aria-pressed", String(v === it.get())); };
+    } else if (it.t === "range") {
+      node = document.createElement("div"); const cap = document.createElement("p"); cap.textContent = it.label; const lab = document.createElement("label"), rg = document.createElement("input"), out = document.createElement("output");
+      rg.type = "range"; rg.min = it.min; rg.max = it.max; rg.setAttribute("aria-label", it.label); out.setAttribute("aria-hidden", "true"); lab.append(rg, out); node.append(cap, lab);
+      rg.addEventListener("input", () => it.set(+rg.value));
+      sync = () => { const v = it.get(); if (+rg.value !== v) rg.value = v; out.textContent = it.text(v); rg.setAttribute("aria-valuetext", it.text(v)); };
+    } else { node = document.createElement("p"); node.textContent = it.text; }
+    m.append(node); if (sync) figSync.push(sync);
+  }
+  menus.push(["b-" + t.id, "m-" + t.id]);
+}
 function closeMenus(except) { for (const [b, m] of menus) if (b !== except) { $(m).hidden = true; $(b).setAttribute("aria-expanded", "false"); } }
 for (const [b, m] of menus) $(b).addEventListener("click", () => {
   const open = $(m).hidden; closeMenus(b); $(m).hidden = !open; $(b).setAttribute("aria-expanded", String(open));
@@ -265,76 +298,178 @@ for (const [b, m] of menus) $(b).addEventListener("click", () => {
 });
 document.addEventListener("click", (e) => { if (!e.target.closest(".menu") && !e.target.closest(".sym")) closeMenus(); });
 
-$("o-more").checked = S.more; $("o-more").addEventListener("change", (e) => { S.more = e.target.checked; render(); save(); });
-$("o-up").addEventListener("click", () => { S.unit = Math.min(6, S.unit + 1); render(); save(); });
-$("o-down").addEventListener("click", () => { S.unit = Math.max(-6, S.unit - 1); render(); save(); });
-$("o-op").value = S.op; $("o-op").addEventListener("input", (e) => { S.op = +e.target.value; const b = document.querySelector("#ov .ov-body"); if (b) b.setAttribute("fill-opacity", S.op / 100); save(); });
-$("o-ext").checked = S.ext; $("o-ext").addEventListener("change", (e) => { S.ext = e.target.checked; render(); save(); });
-$("o-free").checked = S.free; $("o-free").addEventListener("change", (e) => { S.free = e.target.checked; save(); });
+const S0 = ov.get();
+// the dock and the strip's toolbar drive the same state: whichever changed it, the dock's controls follow
+function syncDock() {
+  const s = ov.get();
+  $("o-more").checked = s.more; $("o-ext").checked = s.ext; $("o-free").checked = s.free; opShow(s.op);
+  for (const t of figs) $("b-" + t.id).setAttribute("aria-pressed", String(!!t.on()));
+  figSync.forEach((f) => f());
+  syncShape();
+}
+$("o-more").checked = S0.more; $("o-more").addEventListener("change", (e) => ov.set({ more: e.target.checked }));
+$("o-up").addEventListener("click", () => ov.set({ unit: ov.get().unit + 1 }));
+$("o-down").addEventListener("click", () => ov.set({ unit: ov.get().unit - 1 }));
+const opBtns = [...document.querySelectorAll("[data-op]")];
+const opShow = (v) => { $("o-op").value = v; $("o-op-v").textContent = v + "%"; $("o-op").setAttribute("aria-valuetext", v + " percent"); opBtns.forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.op === v))); };
+opShow(S0.op); $("o-op").addEventListener("input", (e) => { opShow(+e.target.value); ov.set({ op: +e.target.value }); });
+opBtns.forEach((b) => b.addEventListener("click", () => { opShow(+b.dataset.op); ov.set({ op: +b.dataset.op }); }));
+$("o-ext").checked = S0.ext; $("o-ext").addEventListener("change", (e) => ov.set({ ext: e.target.checked }));
+$("o-free").checked = S0.free; $("o-free").addEventListener("change", (e) => ov.set({ free: e.target.checked }));
 const shapeBtns = [...document.querySelectorAll("[data-shape]")];
-const syncShape = () => shapeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.shape === S.shape)));
-shapeBtns.forEach((b) => b.addEventListener("click", () => { S.shape = b.dataset.shape; if (S.shape !== "frame") S.h = 0; syncShape(); render(); save(); }));
+const syncShape = () => { const sh = ov.get().shape; shapeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.shape === sh))); };
+shapeBtns.forEach((b) => b.addEventListener("click", () => { ov.set({ shape: b.dataset.shape }); syncShape(); }));
 syncShape();
-const tog = (id, key) => { const b = $(id); b.setAttribute("aria-pressed", String(!!S[key])); b.addEventListener("click", () => { S[key] = !S[key]; b.setAttribute("aria-pressed", String(S[key])); if (S[key] && S.shape !== "frame") { S.shape = "frame"; syncShape(); } render(); save(); }); };
-tog("b-circles", "circles"); tog("b-tri", "tri"); tog("b-spiral", "spiral");
-$("b-reset").addEventListener("click", () => { Object.assign(S, DEF, { h: 0 }); ["b-circles", "b-tri", "b-spiral"].forEach((i) => $(i).setAttribute("aria-pressed", "false")); $("o-more").checked = false; $("o-ext").checked = false; $("o-free").checked = false; $("o-op").value = DEF.op; syncShape(); render(); save(); });
+syncDock();
+$("b-reset").addEventListener("click", () => {
+  $("o-more").checked = false; $("o-ext").checked = false; $("o-free").checked = false; opShow(PhiOverlay.DEFAULTS.op);
+  Object.assign(P, PAGE_DEF); lp.setZoom(P.zoom, true); lp.setAt(P.at); $("m-ga").checked = P.guides; $("m-refs").checked = P.refs; setMode(P.mode, true);
+  ov.set(PhiOverlay.DEFAULTS); ov.show(); syncShape();
+});
 
 // ---------- measure ----------
-function setMeasure(on) { measuring = on; $("b-measure").setAttribute("aria-pressed", String(on)); $("measure").hidden = !on; if (!on) { pts = []; $("m-out").replaceChildren(); } render(); }
-$("b-measure").addEventListener("click", () => setMeasure(!measuring));
-function addPoint(p) {
-  let best = null, bd = 14;
-  for (const s of snaps) { const d = Math.hypot(s[0] - p[0], s[1] - p[1]); if (d < bd) { bd = d; best = s; } }
-  pts.push(best ? [best[0], best[1]] : p);
-  $("m-count").textContent = pts.length + " point" + (pts.length === 1 ? "" : "s") + ". Press Measure when you have two or more.";
-  render();
+// what a click may snap to: the drawing's corners and edges, then the frame's corners, edges, marks and circles
+const coarse = () => !!(window.matchMedia && window.matchMedia("(pointer:coarse)").matches);
+function snapAt(p, off) {
+  const t = ov && ov.visible() ? ov.snapTargets() : { points: [], segs: [], circles: [] };
+  const all = { points: cand.points.concat(t.points), segs: cand.segs.concat(t.segs), circles: cand.circles.concat(t.circles) };
+  return M.snap(p, all, coarse() ? { off, corner: 22, edge: 14 } : { off });
 }
-$("m-clear").addEventListener("click", () => { pts = []; $("m-out").replaceChildren(); $("m-count").textContent = "Click points on the drawing. Each click snaps to a corner nearby."; render(); });
-$("m-run").addEventListener("click", () => {
-  const out = $("m-out"); out.replaceChildren();
-  if (pts.length < 2) { const li = document.createElement("li"); li.textContent = "Place at least two points first."; out.append(li); return; }
-  const seg = []; for (let i = 1; i < pts.length; i++) seg.push(Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  const name = (i) => String.fromCharCode(65 + i) + String.fromCharCode(66 + i);
-  seg.forEach((d, i) => { const li = document.createElement("li"); li.textContent = name(i) + " = " + d.toFixed(1) + " px"; out.append(li); });
-  for (let i = 1; i < seg.length; i++) {
-    const r = Math.max(seg[i], seg[i - 1]) / Math.min(seg[i], seg[i - 1]), nr = nearest(r), li = document.createElement("li");
-    const big = seg[i] >= seg[i - 1] ? name(i) : name(i - 1), small = big === name(i) ? name(i - 1) : name(i);
-    li.innerHTML = ""; const a = document.createElement("span"); a.textContent = big + " ÷ " + small + " = " + r.toFixed(4) + " ≈ ";
-    const b = document.createElement("span"); b.className = Math.abs(nr.gap) < 1 ? "hit" : ""; b.textContent = pname(nr.n);
-    const c = document.createElement("span"); c.className = "gap"; c.textContent = " (" + (nr.gap >= 0 ? "+" : "") + nr.gap.toFixed(2) + "%)";
-    li.append(a, b, c); out.append(li);
+const KIND = { corner: "on a corner", edge: "on an edge", free: "free" };
+const where = (q) => (q.kind === "free" ? "free" : (q.label ? "on the " + q.label : KIND[q.kind]));
+function status(text) { $("m-count").textContent = text; }
+const ANGLE_STEP = ["Click the vertex V of the angle.", "Vertex placed. Click the end of arm 1 (A).", "Click the end of arm 2 (B).", "Angle set. Measure, drag a point to adjust it, or click to start another."];
+function counted() {
+  if (P.mode === "angle") { status(ANGLE_STEP[Math.min(pts.length, 3)]); return; }
+  status(pts.length ? pts.length + " point" + (pts.length === 1 ? "" : "s") + (pts.length < 2 ? ". Place one more, then Measure." : ". Measure, or add more points.") : "Click points on the drawing, one after another.");
+}
+function setMeasure(on) {
+  measuring = on; ov.passBody(on);
+  $("b-measure").setAttribute("aria-pressed", String(on)); $("measure").hidden = !on;
+  // the drawing takes keyboard focus while measuring, for placing points without a pointer
+  if (on) { stage.tabIndex = 0; stage.setAttribute("role", "application"); stage.setAttribute("aria-roledescription", "measuring area"); stage.setAttribute("aria-label", "Measuring area. Arrow keys move the cursor, Shift with arrows moves further, Enter sets a point that snaps to a corner or edge, Shift and Enter sets a free point, N and Shift N jump between corners, Backspace undoes the last point, Escape stops measuring."); }
+  else { stage.removeAttribute("tabindex"); for (const a of ["role", "aria-roledescription", "aria-label"]) stage.removeAttribute(a); mh = null; if (document.activeElement === stage) $("b-measure").focus(); }
+  counted(); drawMeasure(); if (ov) ov.refreshTools();
+}
+$("b-measure").addEventListener("click", () => setMeasure(!measuring));
+function setGuides(v) { P.guides = v; $("m-ga").checked = v; save(); drawMeasure(); if (ov) ov.refreshTools(); }
+$("m-ga").checked = P.guides; $("m-ga").addEventListener("change", (e) => setGuides(e.target.checked));
+function setRefs(v) { P.refs = v; $("m-refs").checked = v; save(); drawMeasure(); if (ov) ov.refreshTools(); }
+$("m-refs").checked = P.refs; $("m-refs").addEventListener("change", (e) => setRefs(e.target.checked));
+// Points (a chain) or Angle (a vertex and two arms): the points placed so far do not carry over, as they mean something else
+function setMode(m, quiet) {
+  if (m !== "points" && m !== "angle") return;
+  const changed = P.mode !== m; P.mode = m;
+  $("mm-points").setAttribute("aria-pressed", String(m === "points")); $("mm-angle").setAttribute("aria-pressed", String(m === "angle")); $("m-anglehint").hidden = m !== "angle";
+  if (changed) { pts = []; shown = false; dragI = -1; $("m-out").replaceChildren(); $("m-text").hidden = true; }
+  if (!quiet) save();
+  counted(); drawMeasure(); if (ov) ov.refreshTools();
+}
+$("mm-points").addEventListener("click", () => setMode("points")); $("mm-angle").addEventListener("click", () => setMode("angle"));
+setMode(P.mode, true);
+function addPoint(q) {
+  if (P.mode === "angle") {
+    if (pts.length >= 3) pts = [];
+    pts.push({ x: q.x, y: q.y, kind: q.kind, label: q.label });
+    const i = pts.length - 1, nm = ["vertex V", "arm 1 end A", "arm 2 end B"][i];
+    status("Point " + nm + ", " + where(q) + ", at " + q.x.toFixed(1) + ", " + q.y.toFixed(1) + ". " + ANGLE_STEP[Math.min(pts.length, 3)]);
+    drawMeasure(); if (shown) showResults();
+    return;
   }
+  pts.push({ x: q.x, y: q.y, kind: q.kind, label: q.label });
+  const i = pts.length - 1, a = pts[i - 1];
+  status("Point " + M.name(i) + ", " + where(q) + ", at " + q.x.toFixed(1) + ", " + q.y.toFixed(1) + (a ? "; " + M.name(i - 1) + M.name(i) + " = " + Math.hypot(q.x - a.x, q.y - a.y).toFixed(1) + " px." : ".") + (pts.length >= 2 ? " Measure when ready." : ""));
+  drawMeasure(); if (shown) showResults();
+}
+function undo() { if (!pts.length) return; pts.pop(); counted(); drawMeasure(); if (shown) showResults(); }
+$("m-undo").addEventListener("click", undo);
+$("m-clear").addEventListener("click", () => { pts = []; shown = false; $("m-out").replaceChildren(); counted(); drawMeasure(); });
+// the results stay up to date once shown: each new point, undo or resize redraws them
+function result() { return M.results(pts, { unit: ov && ov.visible() ? ov.unitPx() : 0 }); }
+function armsResult() { return pts.length >= 3 ? M.armsResult(pts[0], pts[1], pts[2], { unit: ov && ov.visible() ? ov.unitPx() : 0 }) : null; }
+function showResults() {
+  const out = $("m-out"); out.replaceChildren();
+  const add = (t, hit) => { const li = document.createElement("li"); li.textContent = t; if (hit) li.className = "hit"; out.append(li); };
+  if (P.mode === "angle") {
+    const res = armsResult();
+    if (!res) { add("Place the vertex and the ends of both arms first."); return null; }
+    M.armsLines(res).forEach((t) => add(t, res.theta !== null && ((/^Against the golden/.test(t) && Math.abs(res.vs.golden.gap) < 1) || (/^Against its partner/.test(t) && Math.abs(res.vs.partner.gap) < 1) || (/^Arm V. ÷/.test(t) && res.ratio && Math.abs(res.ratio.nearest.gapPercent) < 1))));
+    return res;
+  }
+  if (pts.length < 2) { add("Place at least two points first."); return null; }
+  const res = result(), L = M.lines(res);
+  res.segs.forEach((sg, i) => add(L.segs[i], sg.nearest && Math.abs(sg.nearest.gapPercent) < 1));
+  res.ratios.forEach((r, i) => add(L.ratios[i], r.nearest && Math.abs(r.nearest.gapPercent) < 1));
+  res.angles.forEach((a, i) => add(L.angles[i], a.deg !== null && (Math.abs(a.gap) < 1 || Math.abs(a.ref.gap) < 1)));
+  return res;
+}
+$("m-run").addEventListener("click", () => {
+  shown = true; const res = showResults();
+  if (P.mode === "angle") { status(res ? (res.theta === null ? "An arm has no length, so there is no angle." : "The angle is " + res.theta.toFixed(2) + "°, " + Math.abs(res.vs.golden.gap).toFixed(2) + "° " + (res.vs.golden.gap >= 0 ? "above" : "below") + " the golden angle. Details below; marked lines are within 1%.") : "Place the vertex and the ends of both arms first."); return; }
+  status(res ? res.segs.length + " length" + (res.segs.length === 1 ? "" : "s") + ", " + res.ratios.length + " ratio" + (res.ratios.length === 1 ? "" : "s") + " and " + res.angles.length + " angle" + (res.angles.length === 1 ? "" : "s") + " below. Marked lines are within 1% (or 1°) of a power of Φ or the golden angle." : "Place at least two points first.");
+});
+// Copy as text: the clipboard where the browser allows it, else a selected text box to copy by hand
+$("m-copy").addEventListener("click", async () => {
+  const arms = P.mode === "angle" ? armsResult() : null;
+  if (P.mode === "angle" ? !arms : pts.length < 2) { status(P.mode === "angle" ? "Place the vertex and the ends of both arms first." : "Place at least two points first."); return; }
+  const t = arms ? M.armsText(arms) : M.text(result());
+  try { await navigator.clipboard.writeText(t); status("Copied the results as text."); return; } catch (_) { /* no clipboard here: show the text to copy by hand */ }
+  const box = $("m-text"); box.hidden = false; box.value = t; box.focus(); box.select();
+  status("The results are selected in the text box below: copy them with Ctrl+C or Command+C.");
+});
+// the keyboard cursor on the drawing
+const KEYSTEP = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+stage.addEventListener("focus", () => { if (!measuring) return; if (!kc) kc = pts.length ? [pts[pts.length - 1].x, pts[pts.length - 1].y] : [W / 2, H / 2]; mh = snapAt(kc, false); drawMeasure(); });
+stage.addEventListener("blur", () => { if (measuring) { mh = null; drawMeasure(); } });
+stage.addEventListener("keydown", (e) => {
+  if (!measuring || e.target !== stage || e.altKey || e.ctrlKey || e.metaKey) return;
+  const k = e.key, st = KEYSTEP[k];
+  if (!kc) kc = [W / 2, H / 2];
+  if (st) { const d = e.shiftKey ? 10 : 1; kc = [Math.max(0, Math.min(W, kc[0] + st[0] * d)), Math.max(0, Math.min(H, kc[1] + st[1] * d))]; mh = snapAt(kc, false); }
+  else if (k === "Enter" || k === " ") { const q = e.shiftKey ? { x: kc[0], y: kc[1], kind: "free", label: "" } : snapAt(kc, false); addPoint(q); kc = [q.x, q.y]; mh = snapAt(kc, false); e.preventDefault(); return; }
+  else if (k === "n" || k === "N") {
+    // corners in reading order, top to bottom and left to right: N steps forward from the cursor, Shift N back
+    const all = cand.points.concat(ov && ov.visible() ? ov.snapTargets().points : []).sort((a, b) => Math.round(a.y) - Math.round(b.y) || a.x - b.x);
+    if (!all.length) return;
+    const key = (q) => Math.round(q.y) * 1e5 + q.x, here = Math.round(kc[1]) * 1e5 + kc[0];
+    const q = e.shiftKey ? [...all].reverse().find((c) => key(c) < here - 1e-6) || all[all.length - 1] : all.find((c) => key(c) > here + 1e-6) || all[0];
+    kc = [q.x, q.y]; mh = { x: q.x, y: q.y, kind: "corner", label: q.label || "" }; status("Cursor " + where(mh) + ", at " + q.x.toFixed(1) + ", " + q.y.toFixed(1) + ". Enter sets the point.");
+  }
+  else if (k === "Backspace" || k === "Delete") undo();
+  else return;
+  e.preventDefault(); drawMeasure(); if (mh) loupeAtLocal([mh.x, mh.y]);
 });
 
 // ---------- magnifier ----------
-const ZOOMS = [2, 3, 5, 8, 10, 13];
-$("zooms").innerHTML = ZOOMS.map((z) => `<button type="button" class="chip" data-z="${z}" aria-pressed="${z === S.zoom}">${z}×</button>`).join("");
-const syncZoom = () => { document.querySelectorAll("[data-z]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.z === S.zoom))); $("lz").textContent = S.zoom + "×"; };
-document.querySelectorAll("[data-z]").forEach((b) => b.addEventListener("click", () => { S.zoom = +b.dataset.z; syncZoom(); save(); if (hover) moveLoupe(...hover); }));
+// js/magnifier.js draws the loupe; here it magnifies the page's own drawing, with a styled copy of the frame laid on top
+// (the frame lives in a closed shadow root, out of reach of <use>). The menu's buttons and the strip's toolbar read it through P.
+$("zooms").innerHTML = ZOOMS.map((z) => `<button type="button" class="chip" data-z="${z}" aria-pressed="${z === P.zoom}">${z}×</button>`).join("");
 const atBtns = [...document.querySelectorAll("[data-at]")];
-const syncAt = () => atBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.at === S.at)));
-atBtns.forEach((b) => b.addEventListener("click", () => { S.at = b.dataset.at; syncAt(); save(); }));
-function stepZoom(d) { const i = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(S.zoom) + d)); S.zoom = ZOOMS[i]; syncZoom(); save(); if (hover) moveLoupe(...hover); }
-function setLoupe(on) { loupeOn = on; $("o-loupe").checked = on; $("b-loupe").setAttribute("aria-pressed", String(on)); if (!on) $("loupe").style.display = "none"; }
-$("o-loupe").addEventListener("change", (e) => setLoupe(e.target.checked));
-function moveLoupe(x, y) {
-  const L = $("loupe"), b = scene.getBoundingClientRect(), k = b.width / W, D = 168, sz = D / k / S.zoom;
-  const ls = $("lsvg"); ls.setAttribute("viewBox", `${x - sz / 2} ${y - sz / 2} ${sz} ${sz}`);
-  const lx = $("lx"); lx.replaceChildren();
-  el("line", { x1: x - sz * 0.12, y1: y, x2: x + sz * 0.12, y2: y, style: "stroke:var(--accent)", "stroke-width": 1.2 / S.zoom }, lx);
-  el("line", { x1: x, y1: y - sz * 0.12, x2: x, y2: y + sz * 0.12, style: "stroke:var(--accent)", "stroke-width": 1.2 / S.zoom }, lx);
-  let px = x * k - D / 2, py = y * k - D / 2;
-  if (S.at === "off") { px += D * 0.62; py -= D * 0.62; if (py < 4) py += D * 1.24; if (px + D > b.width - 4) px -= D * 1.24; }
-  L.style.left = px + "px"; L.style.top = py + "px"; L.style.display = "block";
+function syncLoupe(s) {
+  P.zoom = s.zoom; P.at = s.at;
+  document.querySelectorAll("[data-z]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.z === s.zoom)));
+  atBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.at === s.at)));
+  $("o-loupe").checked = s.on; $("b-loupe").setAttribute("aria-pressed", String(s.on));
+  if (ov) ov.refreshTools();
 }
-syncZoom(); syncAt();
+lp = PhiMagnifier.create({
+  container: stage, zoom: P.zoom, at: P.at,
+  source: PhiMagnifier.drawingSource({ scene, size: () => ({ W, H }), overlay: () => (ov && ov.visible() ? ov.snapshot() : null) }),
+  onChange: (s) => { const was = P.zoom + P.at; syncLoupe(s); if (was !== P.zoom + P.at) save(); },
+});
+document.querySelectorAll("[data-z]").forEach((b) => b.addEventListener("click", () => lp.setZoom(+b.dataset.z)));
+atBtns.forEach((b) => b.addEventListener("click", () => lp.setAt(b.dataset.at)));
+$("o-loupe").addEventListener("change", (e) => lp.setOn(e.target.checked));
+syncLoupe(lp.get());
+// a keyboard cursor (measuring, drawing focused) takes the loupe with it
+function loupeAtLocal(p) { const b = scene.getBoundingClientRect(), k = b.width / W; lp.move(b.left + p[0] * k, b.top + p[1] * k); }
 
 // ---------- zoom note ----------
 function zoomNote() {
   const dpr = window.devicePixelRatio || 1;
-  $("zoom").innerHTML = `This screen now: <b>${dpr.toFixed(2)}</b> device pixels per CSS pixel, so one CSS pixel spans ${dpr.toFixed(2)} of the screen's own. Browser zoom changes this number too; ratios between marks do not change.`;
+  $("zoom").innerHTML = `This window now: <b>${dpr.toFixed(2)}</b> device pixels per CSS pixel. That number is browser zoom times the screen's own pixel density; a page can't read the zoom on its own, so this is the figure the tool sees (1.00 at 100% zoom on a standard screen). Ratios between marks do not change with either; lengths in pixels do.`;
 }
-zoomNote(); window.addEventListener("resize", zoomNote);
+zoomNote(); window.addEventListener("resize", () => { zoomNote(); render(); });
 
 const ro = new ResizeObserver(() => render()); ro.observe(stage);
 render();

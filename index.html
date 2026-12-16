@@ -12,8 +12,16 @@
 <meta property="og:title" content="Phi Checker: golden calipers for any screen">
 <meta property="og:description" content="A golden frame you lay over a drawing, photo or page, marked in powers of the golden ratio.">
 <meta property="og:url" content="https://sacred-geometry.github.io/phi-checker/">
+<meta property="og:image" content="https://sacred-geometry.github.io/phi-checker/og-image.png">
+<meta property="og:image:width" content="2400">
+<meta property="og:image:height" content="1260">
+<meta property="og:image:alt" content="A golden rectangle frame marked Φ and φ on its edges, with the words Phi Checker">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/phi-checker.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#835809">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
 <body>
 <a class="skip" href="#demo">Skip to the instrument</a>
@@ -48,9 +56,11 @@
       <button type="button" class="sym" id="b-look" aria-expanded="false" aria-controls="m-look" aria-label="Opacity and marks"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" opacity=".55"/></svg><span class="tip">Opacity and marks</span></button>
       <button type="button" class="sym" id="b-shape" aria-expanded="false" aria-controls="m-shape" aria-label="Frame or strip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="11.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M14.2 6v11.7" stroke="currentColor" stroke-width="1"/></svg><span class="tip">Frame or strip</span></button>
       <span class="sep" aria-hidden="true"></span>
-      <button type="button" class="sym" id="b-circles" aria-pressed="false" aria-label="Golden circles"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="3.8"/></g></svg><span class="tip">Golden circles</span></button>
-      <button type="button" class="sym" id="b-tri" aria-pressed="false" aria-label="Golden triangles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5L18.2 21.5H5.8Z M5.8 21.5L15.8 13.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="tip">Golden triangles</span></button>
-      <button type="button" class="sym" id="b-spiral" aria-pressed="false" aria-label="Golden spiral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19A12 12 0 0 1 14 7A7.4 7.4 0 0 1 21.4 14.4A4.6 4.6 0 0 1 16.8 19A2.8 2.8 0 0 1 14 16.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="tip">Golden spiral</span></button>
+      <button type="button" class="sym" id="b-circles" aria-pressed="false" aria-expanded="false" aria-controls="m-circles" aria-label="Golden circles"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="3.8"/></g></svg><span class="tip">Golden circles</span></button>
+      <button type="button" class="sym" id="b-tri" aria-pressed="false" aria-expanded="false" aria-controls="m-tri" aria-label="Golden triangles and gnomons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5L18.2 21.5H5.8Z M5.8 21.5L15.8 13.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="tip">Golden triangles and gnomons</span></button>
+      <button type="button" class="sym" id="b-spiral" aria-pressed="false" aria-expanded="false" aria-controls="m-spiral" aria-label="Golden spiral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19A12 12 0 0 1 14 7A7.4 7.4 0 0 1 21.4 14.4A4.6 4.6 0 0 1 16.8 19A2.8 2.8 0 0 1 14 16.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="tip">Golden spiral</span></button>
+      <button type="button" class="sym" id="b-pent" aria-pressed="false" aria-expanded="false" aria-controls="m-pent" aria-label="Pentagon and pentagram"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M12 2.5l9 6.5-3.4 10.5H6.4L3 9z"/><path d="M12 2.5l5.6 17H6.4L21 9H3z" opacity=".75"/></g></svg><span class="tip">Pentagon and pentagram</span></button>
+      <button type="button" class="sym" id="b-gangle" aria-pressed="false" aria-expanded="false" aria-controls="m-gangle" aria-label="Golden angle"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M12 3v9l-6.6 6.4"/><path d="M12 7.2a4.8 4.8 0 1 1-3.2 8.4"/></g></svg><span class="tip">Golden angle</span></button>
       <span class="sep" aria-hidden="true"></span>
       <button type="button" class="sym" id="b-measure" aria-pressed="false" aria-label="Click to measure"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M6.7 16.6L17.3 7.4"/><path d="M5 3v4M3 5h4" stroke-linecap="round"/></g></svg><span class="tip">Click to measure</span></button>
       <button type="button" class="sym" id="b-loupe" aria-pressed="false" aria-expanded="false" aria-controls="m-loupe" aria-label="Magnifier"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6" stroke-linecap="round"/></g></svg><span class="tip">Magnifier</span></button>
@@ -60,13 +70,15 @@
       <div class="menu" id="m-powers" hidden>
         <h3>Powers of φ</h3>
         <label><input type="checkbox" id="o-more"> Show more steps</label>
-        <p>Slide the blue <b>1</b> on the top or left edge, or press [ and ], and the labels step along … φ², φ, 1, Φ, Φ², Φ³ …</p>
+        <p>Slide the blue <b>1</b> on the top or left edge, and the labels step along … φ², φ, 1, Φ, Φ², Φ³ … The 1 snaps to each mark. With the frame or the blue 1 focused, [ and ] step it; on the 1 itself the arrow keys do too.</p>
         <div class="row"><button type="button" class="chip" id="o-down" aria-label="Move the 1 down the scale">1 ÷ Φ</button><button type="button" class="chip" id="o-up" aria-label="Move the 1 up the scale">1 × Φ</button></div>
       </div>
       <div class="menu" id="m-look" hidden>
         <h3>Opacity and marks</h3>
-        <label for="o-op">Fill</label>
-        <label><input type="range" id="o-op" min="0" max="60" value="16" aria-label="Fill opacity"></label>
+        <label for="o-op">Opacity of fill and labels</label>
+        <div class="row" role="group" aria-label="Opacity presets"><button type="button" class="chip" data-op="100" aria-pressed="false">Solid</button><button type="button" class="chip" data-op="0" aria-pressed="false">See-through</button></div>
+        <label><input type="range" id="o-op" min="0" max="100" value="60" aria-valuetext="60 percent"> <output id="o-op-v" for="o-op">60%</output></label>
+        <p class="hint">Lines stay crisp. At 0 the fill is clear and the labels stay faintly visible.</p>
         <label><input type="checkbox" id="o-ext"> Extend phi marks</label>
         <label><input type="checkbox" id="o-free"> Free corners (Shift does the same)</label>
       </div>
@@ -77,7 +89,7 @@
           <button type="button" class="chip" data-shape="h" aria-pressed="false">Horizontal strip</button>
           <button type="button" class="chip" data-shape="v" aria-pressed="false">Vertical strip</button>
         </div>
-        <p>In the browser extension, a strip also gathers this toolbar into its own end, as symbols.</p>
+        <p>A strip carries its own toolbar at its end: Φ, φ, opacity, measure, circles, triangles, spiral, pentagon and magnifier as symbols. Hover or focus one for its name, click it for its menu. M also minimizes the frame and brings it back.</p>
       </div>
       <div class="menu" id="m-loupe" hidden>
         <h3>Magnifier</h3>
@@ -87,19 +99,36 @@
           <button type="button" class="chip" data-at="on" aria-pressed="false">On the cursor</button>
           <button type="button" class="chip" data-at="off" aria-pressed="true">Beside it</button>
         </div>
-        <p>+ and − step the magnification while it is on.</p>
+        <p>+ and − step the magnification while it is on; so does <kbd>Alt</kbd> with the mouse wheel over the drawing.</p>
       </div>
+      <div class="menu" id="m-circles" hidden></div>
+      <div class="menu" id="m-tri" hidden></div>
+      <div class="menu" id="m-spiral" hidden></div>
+      <div class="menu" id="m-pent" hidden></div>
+      <div class="menu" id="m-gangle" hidden></div>
     </div>
     <div class="stage" id="stage">
       <svg id="scene" role="img" aria-labelledby="scene-t"><title id="scene-t">A temple front under a golden rectangle frame marked φ, 1 and Φ on each edge</title><g id="world"></g></svg>
-      <div class="loupe" id="loupe" aria-hidden="true"><svg id="lsvg"><use href="#world"/><g id="lx"></g></svg><span class="zx" id="lz"></span></div>
+          </div>
+    <div class="pic" id="pic">
+      <input type="file" id="pic-file" accept="image/*" class="sr"><label class="btn" for="pic-file">Measure your own picture</label>
+      <button type="button" class="chip" id="pic-back" hidden>Back to the drawing</button>
+      <span class="hint" id="pic-s" role="status" aria-live="polite">Drop a screenshot or photo on the drawing, paste one (<kbd>Ctrl</kbd>+<kbd>V</kbd>) or choose a file. It never leaves this browser.</span>
     </div>
     <div class="measure" id="measure" hidden>
-      <div class="bar"><b>Measure</b><span class="muted" id="m-count">Click points on the drawing. Each click snaps to a corner nearby.</span>
-        <span class="grow"></span><button type="button" class="chip" id="m-run">Measure</button><button type="button" class="chip" id="m-clear">Clear</button></div>
-      <ol id="m-out" aria-live="polite"></ol>
+      <div class="bar"><b>Measure</b>
+        <span class="row" role="group" aria-label="What to measure"><button type="button" class="chip" id="mm-points" aria-pressed="true">Points</button><button type="button" class="chip" id="mm-angle" aria-pressed="false">Angle</button></span>
+        <button type="button" class="chip" id="m-run">Measure</button><button type="button" class="chip" id="m-undo" aria-label="Undo the last point">Undo</button><button type="button" class="chip" id="m-clear">Clear</button><button type="button" class="chip" id="m-copy">Copy as text</button>
+        <label class="ck"><input type="checkbox" id="m-ga"> Golden angle guide</label>
+        <label class="ck"><input type="checkbox" id="m-refs"> Guides at 36°, 72° and 108°</label></div>
+      <p class="status" id="m-count" role="status" aria-live="polite">Click points on the drawing, one after another.</p>
+      <p class="hint">Clicks snap to the corners and edges of the drawing and of the frame, and to the frame's marks; hold <kbd>Shift</kbd> for a free point. From the keyboard, focus the drawing: the arrow keys move a cursor (<kbd>Shift</kbd>: 10 px), <kbd>Enter</kbd> sets a point (<kbd>Shift</kbd>+<kbd>Enter</kbd>: free), <kbd>N</kbd> jumps to the next corner, <kbd>Backspace</kbd> undoes. Each corner shows the exact golden angle, 360°/Φ² = 137.5077…°, laid from its first arm, so the gap to the second arm shows; the 36°, 72° and 108° guides do the same for the angles of the golden triangle, the gnomon and the pentagon.</p>
+      <p class="hint" id="m-anglehint" hidden><b>Angle:</b> click the vertex V, then the end of arm 1 (A), then the end of arm 2 (B); a fourth click starts again. Drag any of the three points to adjust it. Measure gives the angle between the arms, clockwise and counterclockwise, and how far it is from the golden angle 137.5077…° and from its partner 222.4922…° (360°/Φ), in degrees and in percent.</p>
+      <ul id="m-out"></ul>
+      <textarea id="m-text" rows="8" readonly hidden aria-label="The results as text"></textarea>
     </div>
-    <div class="read num" id="read" aria-live="polite"></div>
+    <div class="read num" id="read"></div>
+    <p class="sr" id="read-sr" role="status" aria-live="polite"></p>
   </div>
 </section>
 
@@ -128,7 +157,7 @@
 <section aria-labelledby="pw-t">
   <div class="head">
     <h2 id="pw-t">One scale, stepping by Φ</h2>
-    <p>Every mark on the frame is a power of Φ times the length you call 1. Each step is the sum of the two below it, Φⁿ⁺¹ = Φⁿ + Φⁿ⁻¹, so Lucas and Fibonacci numbers write each power exactly: Φⁿ = (Lₙ + Fₙ√5) / 2. The decimals below are computed from that form.</p>
+    <p>Every mark on the frame is a power of Φ times the length you call 1. Each step is the sum of the two below it, Φⁿ⁺¹ = Φⁿ + Φⁿ⁻¹, so Lucas and Fibonacci numbers write each power exactly: Φⁿ = (Lₙ + Fₙ√5) / 2. The decimals below are computed from that form. The bars are drawn on a log scale, so each rung is one equal step: a factor of Φ.</p>
   </div>
   <div class="ladder" id="ladder"></div>
 </section>
@@ -144,14 +173,23 @@
 <section id="get" aria-labelledby="get-t">
   <div class="head">
     <h2 id="get-t">Online, in your browser, offline or on the desktop</h2>
-    <p>The same instrument in four places. The extension, the offline app and the desktop app are being built now; their buttons light up when each is ready.</p>
+    <p>The same instrument in four places. The downloads are on the release page; the store buttons appear here when the listings are live.</p>
   </div>
   <div class="get">
-    <div class="card"><span class="pill ok">Ready</span><h3>On this page</h3><p>Try the frame, the scale and every overlay on the drawing above. Nothing to install.</p><div class="btns"><a class="btn primary" href="#demo">Open the demo</a></div></div>
-    <div class="card"><span class="pill">In development</span><h3>Browser extension</h3><p>Lays the frame over any web page from a toolbar button. Planned for Chrome, Edge, Brave and Firefox, with the fewest permissions that work.</p><div class="btns"><a class="btn" aria-disabled="true" role="link">Add to Chrome</a><a class="btn" aria-disabled="true" role="link">Add to Firefox</a></div></div>
-    <div class="card"><span class="pill">In development</span><h3>Offline app</h3><p>Install this page as an app and measure screenshots or photos you drop in, with no connection at all.</p><div class="btns"><a class="btn" aria-disabled="true" role="link">Install the app</a><a class="btn" aria-disabled="true" role="link">Download zip</a></div></div>
-    <div class="card"><span class="pill">In development</span><h3>Desktop app</h3><p>A clear, always-on-top frame over any app or the desktop itself: drawing programs, PDFs, photos, video. Planned for Windows, macOS and Linux.</p><div class="btns"><a class="btn" aria-disabled="true" role="link">Windows</a><a class="btn" aria-disabled="true" role="link">macOS</a><a class="btn" aria-disabled="true" role="link">Linux</a></div></div>
+    <div class="card"><span class="pill ok">Ready</span><h3>On this page</h3><p>Try the frame, the scale and every overlay on the drawing above, or on a screenshot or photo you drop in. Nothing to install.</p><div class="btns"><a class="btn primary" href="#demo">Open the demo</a></div></div>
+    <div class="card"><span class="pill" id="ext-pill">Zip, then the stores</span><h3>Browser extension</h3><p id="ext-note">Lays the frame over any web page from a toolbar button, in Chrome, Edge, Brave and Firefox, with the fewest permissions that work. Browsers install extensions only from their own stores, so until the listings are live it comes as a zip you load by hand.</p><div class="btns" id="ext-stores"><a class="btn primary" id="ext-zip" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Download the zip</a></div>
+      <details class="steps"><summary>Load it by hand</summary>
+        <p><b>Chrome, Edge, Brave:</b></p>
+        <ol><li>Unzip it into a folder you will keep.</li><li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>, <code>brave://extensions</code>) and turn on <b>Developer mode</b>.</li><li>Click <b>Load unpacked</b> and choose the folder.</li></ol>
+        <p><b>Firefox</b> (one session; Firefox keeps only signed add-ons):</p>
+        <ol><li>Open <code>about:debugging#/runtime/this-firefox</code>.</li><li>Click <b>Load Temporary Add-on…</b> and choose <code>manifest.json</code> in the folder.</li></ol>
+      </details></div>
+    <div class="card"><span class="pill ok">Works offline</span><h3>Offline app</h3><p>Install this page as an app and measure screenshots or photos you drop in, with no connection at all. Nothing you open is sent anywhere.</p><div class="btns"><button type="button" class="btn primary" id="pwa-install">Install the app</button></div>
+      <details class="steps" id="pwa-how"><summary>If there is no install prompt</summary><ol><li>Chrome, Edge, Brave: the install icon in the address bar, or the menu, then <b>Install Phi Checker</b>.</li><li>Safari on iPhone and iPad: <b>Share</b>, then <b>Add to Home Screen</b>.</li><li>Firefox on a computer does not install web apps; the page still opens offline once it has loaded here.</li></ol></details>
+      <p class="state" id="off-state" role="status" aria-live="polite">Checking offline use…</p></div>
+    <div class="card"><span class="pill">Builds with each release</span><h3>Desktop app</h3><p>A clear, always-on-top frame over any app or the desktop itself: drawing programs, PDFs, photos, video. Installers for Windows, macOS and Linux come with each release; builds are unsigned until signing is set up.</p><div class="btns"><a class="btn" data-desktop="windows" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Windows installer</a><a class="btn" data-desktop="macos" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">macOS disk image</a><a class="btn" data-desktop="linux" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Linux AppImage</a></div><p class="hint">Each button downloads that system's file from the latest release; check it against SHA256SUMS.txt there. Builds are unsigned until signing is set up: the README says how to open them.</p></div>
   </div>
+  <p class="hint">An extension can't draw on browser settings and store pages, some built-in PDF viewers, or anything outside the browser. It says so when it can't start, and the desktop app covers those. Its magnifier works from a picture of the visible tab, taken only when you turn the magnifier on and never saved or sent.</p>
   <p class="hint">Browsers install extensions from their own stores. Until the listings are live, the download comes with short steps for loading it by hand.</p>
 </section>
 
@@ -161,7 +199,7 @@
       <h2 id="pr-t">Exact ratios, honest lengths</h2>
       <p>Every mark is placed from the exact form of its power, recomputed in floating point and checked to 1e-12. The ratio between any two marks is therefore exact for every practical purpose.</p>
       <div class="formula">Φ = (1 + √5) / 2 · φ = 1 / Φ = Φ − 1</div>
-      <p>Lengths are another matter. A screen pixel is not a fixed size: browser zoom, the display's pixel density and the screen itself change how long a pixel is. The Phi Checker shows the zoom it sees, and the <a href="https://sacred-geometry.github.io/YinYangGenerator/" target="_blank" rel="noopener">Yin Yang Generator's screen check</a> lets you verify a ruler against your screen and see the tolerance.</p>
+      <p>Lengths are another matter. A CSS pixel is not a fixed physical size: browser zoom and the display's pixel density change how long it is on your screen, and a page can't read the zoom on its own. Lengths here are in CSS pixels, so treat them as relative to the screen you measure on. The Phi Checker shows the device pixels per CSS pixel it sees, and the <a href="https://sacred-geometry.github.io/YinYangGenerator/" target="_blank" rel="noopener">Yin Yang Generator's screen check</a> lets you verify a ruler against your screen and see the tolerance.</p>
       <p class="zoom num" id="zoom"></p>
     </div>
     <div>
@@ -173,11 +211,20 @@
 </section>
 </main>
 
+<div class="update" id="update-note" role="status" hidden><span>A newer version of Phi Checker is ready.</span><button type="button" class="btn primary" id="update-reload">Reload</button><button type="button" class="btn" id="update-later">Later</button></div>
+
 <footer>
-  <p>By Giacomo Aureo. Part of <a href="https://github.com/Sacred-Geometry" target="_blank" rel="noopener">Sacred Geometry</a>: <a href="https://sacred-geometry.github.io/golden-section/" target="_blank" rel="noopener">Golden Section</a> · <a href="https://sacred-geometry.github.io/golden-angle/" target="_blank" rel="noopener">Golden Angle</a> · <a href="https://sacred-geometry.github.io/nine-square/" target="_blank" rel="noopener">Nine Square</a> · <a href="https://sacred-geometry.github.io/forms/" target="_blank" rel="noopener">Forms</a> · <a href="https://sacred-geometry.github.io/YinYangGenerator/" target="_blank" rel="noopener">Yin Yang Generator</a>. Source on <a href="https://github.com/Sacred-Geometry/phi-checker" target="_blank" rel="noopener">GitHub</a>.</p>
+  <p>By Giacomo Aureo. Part of <a href="https://github.com/Sacred-Geometry" target="_blank" rel="noopener">Sacred Geometry</a>: <a href="https://sacred-geometry.github.io/golden-section/" target="_blank" rel="noopener">Golden Section</a> · <a href="https://sacred-geometry.github.io/golden-angle/" target="_blank" rel="noopener">Golden Angle</a> · <a href="https://sacred-geometry.github.io/nine-square/" target="_blank" rel="noopener">Nine Square</a> · <a href="https://sacred-geometry.github.io/forms/" target="_blank" rel="noopener">Forms</a> · <a href="https://sacred-geometry.github.io/YinYangGenerator/" target="_blank" rel="noopener">Yin Yang Generator</a>. Source on <a href="https://github.com/Sacred-Geometry/phi-checker" target="_blank" rel="noopener">GitHub</a> · <a href="privacy.html">Privacy</a>.</p>
   <p class="muted small">Notation: Φ = 1.618…, φ = 0.618…. The temple front is drawn for this page.</p>
 </footer>
 
+<script src="js/phi-core.js"></script>
+<script src="js/golden.js"></script>
+<script src="js/overlay.js"></script>
+<script src="js/measure.js"></script>
+<script src="js/magnifier.js"></script>
+<script src="js/reach.js"></script>
 <script src="js/demo.js"></script>
+<script src="js/install.js"></script>
 </body>
 </html>

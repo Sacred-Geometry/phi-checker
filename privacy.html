@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · Phi Checker</title>
+<meta name="description" content="Phi Checker is free, with no signup, no ads, no tracking and no third-party calls, fonts included. Nothing you measure leaves your device.">
+<link rel="canonical" href="https://sacred-geometry.github.io/phi-checker/privacy.html">
+<meta name="author" content="Giacomo Aureo">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/phi-checker.css">
+<meta name="theme-color" content="#835809">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="index.html">Sacred Geometry <span>· Phi Checker</span></a>
+  <nav aria-label="Sections">
+    <a href="index.html">Back to the instrument</a>
+  </nav>
+</header>
+
+<main id="top">
+<section aria-labelledby="pv-t">
+  <div class="head">
+    <p class="eyebrow">Privacy</p>
+    <h1 id="pv-t">Nothing you measure leaves your device</h1>
+    <p>Phi Checker is free and open source. It has no accounts and no servers of its own, and it makes no calls to anyone else. This page says what that means for the page, the offline app, the browser extension and the desktop app.</p>
+  </div>
+  <ul class="nos">
+    <li>Free, with no signup or account</li>
+    <li>No ads</li>
+    <li>No tracking or analytics</li>
+    <li>No third-party calls, fonts and scripts included</li>
+    <li>No remote code, in the extension or anywhere</li>
+    <li>Nothing you measure is sent anywhere</li>
+  </ul>
+</section>
+
+<section aria-labelledby="pv-w">
+  <div class="two">
+    <div>
+      <h2 id="pv-w">What it keeps, and where</h2>
+      <p>Only your own settings, in the browser or app you use, on your own device: the frame's shape and size, opacity, colors, the measuring mode and the magnifier's step. Nothing is synced and nothing is sent.</p>
+      <ul>
+        <li><b>This page:</b> settings in the browser's local storage for this site. The offline app also keeps a copy of the page's own files so it opens with no connection; it keeps nothing else.</li>
+        <li><b>Pictures you drop in:</b> shown on your screen only. They are not stored and not sent.</li>
+        <li><b>Browser extension:</b> its options, and the last frame if you ask for that, in the extension's own storage in this browser.</li>
+        <li><b>Desktop app:</b> its settings in the app's own local storage on your computer.</li>
+      </ul>
+      <p>Clearing this site's data in your browser, or removing the extension or app, removes all of it.</p>
+    </div>
+    <div>
+      <h2>The magnifier and the screen</h2>
+      <p>The magnifier enlarges what is under the cursor. In the extension it takes a picture of the visible tab when you turn it on and after a scroll, holds it in memory only, and drops it when you turn the magnifier off. In the desktop app it reads the screen only while the magnifier is on. The pictures are meant to be held in memory only, and they are never sent.</p>
+      <h2>Permissions</h2>
+      <p>The extension asks for <code>activeTab</code> and <code>scripting</code> and nothing else. It acts on a tab only after you click its button or press its shortcut, and it has no access to any other tab or site. It can't see what you browse.</p>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="pv-v">
+  <div class="two">
+    <div>
+      <h2 id="pv-v">How to check this yourself</h2>
+      <p>The code is open, and a check in the repository fails if any file makes an outside request, loads an outside font or script, or links one in a page without opening it in a new tab. The extension's pages also declare that they may connect to nothing (<code>connect-src 'none'</code>), and the desktop app makes no network requests and has no automatic updater.</p>
+      <p>You can also open your browser's network panel while you use the page: the only requests are for this site's own files.</p>
+    </div>
+    <div>
+      <h2>Where the site is hosted</h2>
+      <p>This page is served by GitHub Pages. Like any web host, it may keep ordinary server logs of visits to its pages; Phi Checker adds nothing to them and can't read them. Once the page is installed as an app, or the extension or desktop app is in use, the tool itself contacts no one.</p>
+      <p><b>The Windows installer and WebView2.</b> On Windows the desktop app draws with Microsoft Edge WebView2, which Windows 11 and current Windows 10 already include. On the rare system without it, the Windows installer (not the app) downloads Microsoft's WebView2 runtime once, from Microsoft, while it installs. That runtime is Microsoft's own software, under Microsoft's terms, and Windows keeps it up to date as it does for other apps that use it. Phi Checker sends nothing with that download and adds no analytics, and the app itself still makes no requests. The installers come from GitHub Releases, which, like any host, may keep ordinary logs of downloads.</p>
+      <p>This is the project's own description of how it is built, not legal advice. Questions or corrections: open an issue on <a href="https://github.com/Sacred-Geometry/phi-checker/issues" target="_blank" rel="noopener">GitHub</a>.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>By Giacomo Aureo. <a href="index.html">Phi Checker</a> · Part of <a href="https://github.com/Sacred-Geometry" target="_blank" rel="noopener">Sacred Geometry</a>. Source on <a href="https://github.com/Sacred-Geometry/phi-checker" target="_blank" rel="noopener">GitHub</a>.</p>
+</footer>
+</body>
+</html>
