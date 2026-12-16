@@ -10,7 +10,7 @@ By Giacomo Aureo. Part of the Sacred Geometry pages with [Golden Section](https:
 
 ## Version 1.0
 
-Phi Checker 1.0 is the first release ([changes](CHANGELOG.md)): the demo page (online, and offline as an installable web app), the browser extension (version 1.0) and the desktop overlay (version 1.0.0). Privacy: [what it does and does not do](https://sacred-geometry.github.io/phi-checker/privacy.html). The desktop app's tray menu opens the same page.
+Phi Checker 1.1 ([changes](CHANGELOG.md); 1.0 was the first release): the demo page (online, and offline as an installable web app), the browser extension (version 1.1) and the desktop overlay (version 1.1.0). Privacy: [what it does and does not do](https://sacred-geometry.github.io/phi-checker/privacy.html). The desktop app's tray menu opens the same page.
 
 ![Phi Checker: a golden frame marked Φ and φ, with the words Phi Checker](og-image.png)
 

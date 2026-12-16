@@ -80,7 +80,7 @@
         <label><input type="range" id="o-op" min="0" max="100" value="60" aria-valuetext="60 percent"> <output id="o-op-v" for="o-op">60%</output></label>
         <p class="hint">Lines stay crisp. At 0 the fill is clear and the labels stay faintly visible.</p>
         <label><input type="checkbox" id="o-ext"> Extend phi marks</label>
-        <label><input type="checkbox" id="o-free"> Free corners (Shift does the same)</label>
+        <label><input type="checkbox" id="o-free"> Free corners and edges (Shift does the same)</label>
       </div>
       <div class="menu" id="m-shape" hidden>
         <h3>Frame or strip</h3>
@@ -89,6 +89,7 @@
           <button type="button" class="chip" data-shape="h" aria-pressed="false">Horizontal strip</button>
           <button type="button" class="chip" data-shape="v" aria-pressed="false">Vertical strip</button>
         </div>
+        <p><b>Moving and sizing:</b> drag the frame to move it. Pull a corner, or any edge, to size it: a corner or edge pull keeps a golden frame golden, and Shift frees the shape, so you can make a narrow strip and then pull either side of it. A strip is pulled from either end. From the keyboard, focus the frame, press <kbd>E</kbd> to pick an edge (it is outlined), then the arrow keys pull it (<kbd>Shift</kbd>: 10 px); <kbd>E</kbd> steps to the next edge and <kbd>Esc</kbd> stops. The toolbar's grip (the six dots) moves the toolbar by itself, out of the ruler's way; click it to put the toolbar back.</p>
         <p>A strip carries its own toolbar at its end: Φ, φ, opacity, measure, circles, triangles, spiral, pentagon and magnifier as symbols. Hover or focus one for its name, click it for its menu. M also minimizes the frame and brings it back.</p>
       </div>
       <div class="menu" id="m-loupe" hidden>

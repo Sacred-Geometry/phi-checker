@@ -60,6 +60,8 @@
 .ov-hg:hover .ov-cm{stroke:var(--pc-focus);stroke-width:3.5}
 .ov-ehit{fill:none;stroke:transparent;stroke-width:10}
 .ov-ehit:hover{stroke:var(--pc-gold);stroke-opacity:.3}
+.ov-pm{fill:none;stroke:var(--pc-gold2);stroke-width:4;stroke-linecap:round;opacity:.85;pointer-events:none}
+.ov-pulling{fill:none;stroke:var(--pc-focus);stroke-width:3;opacity:.9;pointer-events:none}
 .ov-one{fill:var(--pc-one);stroke:var(--pc-surface);stroke-width:1.5;cursor:ew-resize}
 .ov-one.v{cursor:ns-resize}
 .ov:not(.dragging) .ov-one:focus-visible{stroke:var(--pc-focus);stroke-width:3}
@@ -166,7 +168,7 @@
     let targets = { points: [], segs: [], circles: [] };   // what a measuring click may snap to: the frame's corners, edges and marks
     const coarse = () => !!(root.matchMedia && root.matchMedia("(pointer:coarse)").matches);
     const cell = () => (coarse() ? CELL_TOUCH : CELL);
-    let tipKey = null, tips = {}, tg = null, menuOpen = null, nStrip = 0, gaHandle = null;
+    let tipKey = null, tips = {}, tg = null, menuOpen = null, nStrip = 0, gaHandle = null, edgeSel = null;   // edgeSel: the side the arrow keys pull (E picks it)
     const edgeAt = {};                      // the mark each edge's keyboard reader stands on, kept across drawings
 
     const host = document.createElement("div");
@@ -420,7 +422,7 @@
       const what = S.shape === "frame" ? (S.h ? "Freed frame" : "Golden rectangle frame") : "Strip";
       return what + ", marked " + (S.unit === 0 ? "with the 1 on the short side" : "with the 1 at " + C.spoken(S.unit)) +
         ". Drag to move, pull a " + (S.shape === "frame" ? "corner or an edge" : "end") + " to resize" + (S.shape === "frame" ? " (Shift frees the golden shape)" : "") +
-        ". Arrow keys move it, Shift with arrows moves further, plus and minus resize, [ and ] step the 1 along the scale, M " + (S.shape === "frame" ? "minimizes it to a strip" : "brings the frame back") + ", Escape hides it." +
+        ". Arrow keys move it, Shift with arrows moves further, plus and minus resize, [ and ] step the 1 along the scale, M " + (S.shape === "frame" ? "minimizes it to a strip" : "brings the frame back") + ", E picks an edge and then the arrow keys pull it, Escape hides it." +
         " Lengths are in CSS pixels, which browser zoom and the screen change; ratios between marks do not.";
     }
 
@@ -455,6 +457,14 @@
         if (coarse()) a.style += ";stroke-width:26";
         el("line", a, g);
       }
+      // a touch screen has no hover to show a pull zone, so each one carries a small grip at its middle (when the side is long enough)
+      if (coarse()) for (const [, x1, y1, x2, y2] of pulls) {
+        const len = Math.hypot(x2 - x1, y2 - y1), mx = (x1 + x2) / 2, my = (y1 + y2) / 2, ux = (x2 - x1) / len, uy = (y2 - y1) / len, hl = Math.min(10, len / 4);
+        if (len >= 40) el("line", { x1: n2(mx - ux * hl), y1: n2(my - uy * hl), x2: n2(mx + ux * hl), y2: n2(my + uy * hl), class: "ov-pm" }, g);
+      }
+      if (edgeSel && !sidesOf().includes(edgeSel)) edgeSel = null;
+      const sel = edgeSel && pulls.find((q) => q[0] === edgeSel);
+      if (sel) el("line", { x1: sel[1], y1: sel[2], x2: sel[3], y2: sel[4], class: "ov-pulling" }, g);
       if (S.shape === "frame") {
         // the golden cut: the square off the left and the smaller golden rectangle beside it
         if (f.w >= f.h) { el("line", { x1: f.x + f.h, y1: f.y, x2: f.x + f.h, y2: f.y + f.h, class: "ov-sq" }, g); targets.segs.push({ x1: f.x + f.h, y1: f.y, x2: f.x + f.h, y2: f.y + f.h, label: "golden cut" }); }
@@ -495,6 +505,32 @@
     }
 
     // ---------- pointer ----------
+    // D10: pull one side of the frame (n, e, s, w), or one end of a strip, by (dx, dy) from the shape f it had when the pull began; the
+    // opposite side stays put. A golden frame stays golden (centered across the pull); a freed frame stays freed, changing only that
+    // dimension; free (Shift, or the Free switch) frees a golden one. A strip's pulled end stops where the strip and its toolbar still
+    // fit inside the container, so the other end is never pushed.
+    function pullEdge(side, f, dx, dy, free, freed) {
+      if (S.shape !== "frame") {
+        const l = layout(), horiz = S.shape === "h", len = horiz ? f.w : f.h, d = horiz ? dx : dy, far = side === "e" || side === "s";
+        const room = far ? (horiz ? W - MARGIN - GAP - l.rail - f.x : H - MARGIN - 12 - GAP - l.rail - f.y) : (horiz ? f.x + f.w - MARGIN : f.y + f.h - MARGIN - 12);
+        const lim = Math.min(l.avail, room), nl = clamp(len + (far ? d : -d), Math.min(60, lim), Math.max(Math.min(60, lim), lim));
+        if (horiz) S.x = (far ? f.x : f.x + f.w - nl) / W; else S.y = (far ? f.y : f.y + f.h - nl) / H;
+        S.w = nl / W; keepIn(); return;
+      }
+      const keepGolden = !free && !freed;
+      let nw = f.w, nh = f.h;
+      if (side === "e" || side === "w") nw = Math.max(48, f.w + (side === "e" ? dx : -dx)); else nh = Math.max(30, f.h + (side === "s" ? dy : -dy));
+      let x = side === "w" ? f.x + f.w - nw : f.x, y = side === "n" ? f.y + f.h - nh : f.y;
+      if (keepGolden) {
+        if (side === "e" || side === "w") { nh = nw / PHI; y = f.y + (f.h - nh) / 2; } else { nw = nh * PHI; x = f.x + (f.w - nw) / 2; }
+        S.h = 0;
+      } else S.h = nh / H;
+      S.w = nw / W; S.x = x / W; S.y = y / H; keepIn();
+    }
+    // the sides that can be pulled, in the order the E key steps through them
+    const sidesOf = () => (S.shape === "frame" ? ["n", "e", "s", "w"] : S.shape === "h" ? ["e", "w"] : ["s", "n"]);
+    const SIDE = { n: "top", e: "right", s: "bottom", w: "left" };
+
     const toLocal = (e) => { const b = svg.getBoundingClientRect(); return [(e.clientX - b.left) * W / (b.width || 1), (e.clientY - b.top) * H / (b.height || 1)]; };
     svg.addEventListener("pointerover", (e) => { const k = e.target.getAttribute && e.target.getAttribute("data-tip"); if (k && !drag) { tipKey = k; showTip(); } });
     svg.addEventListener("pointerout", (e) => { if (e.target.getAttribute && e.target.getAttribute("data-tip") && !(e.relatedTarget && e.relatedTarget.getAttribute && e.relatedTarget.getAttribute("data-tip"))) { tipKey = null; showTip(); } });
@@ -522,27 +558,7 @@
         ghost = p;
         const base = unitPx(f) / C.value(S.unit);
         const r = unitRange(f); S.unit = clamp(Math.round(Math.log(Math.max(4, t) / base) / Math.log(PHI)), r[0], r[1]);
-      } else if (S.shape !== "frame" && (drag.h === "e" || drag.h === "w" || drag.h === "n" || drag.h === "s")) {
-        // a strip is pulled from either end; the other end stays where it is (its length is held to what fits, with its toolbar)
-        const l = layout(), horiz = S.shape === "h", len = horiz ? f.w : f.h, d = horiz ? dx : dy, far = drag.h === "e" || drag.h === "s";
-        // the pulled end stops where the strip and its toolbar still fit inside the container, so the other end never gets pushed
-        const room = far ? (horiz ? W - MARGIN - GAP - l.rail - f.x : H - MARGIN - 12 - GAP - l.rail - f.y) : (horiz ? f.x + f.w - MARGIN : f.y + f.h - MARGIN - 12);
-        const lim = Math.min(l.avail, room), nl = clamp(len + (far ? d : -d), Math.min(60, lim), Math.max(Math.min(60, lim), lim));
-        if (S.shape === "h") S.x = (far ? f.x : f.x + f.w - nl) / W; else S.y = (far ? f.y : f.y + f.h - nl) / H;
-        S.w = nl / W; keepIn();
-      } else if (drag.h.length === 1) {
-        // D10: an edge pulls the frame from that side, the opposite side staying put. A golden frame stays golden (centered across the pull);
-        // a freed frame stays freed, changing only that dimension; Shift (or the Free switch) frees a golden one.
-        const side = drag.h, keepGolden = !free && !drag.freed;
-        let nw = f.w, nh = f.h;
-        if (side === "e" || side === "w") nw = Math.max(48, f.w + (side === "e" ? dx : -dx)); else nh = Math.max(30, f.h + (side === "s" ? dy : -dy));
-        let x = side === "w" ? f.x + f.w - nw : f.x, y = side === "n" ? f.y + f.h - nh : f.y;
-        if (keepGolden) {
-          if (side === "e" || side === "w") { nh = nw / PHI; y = f.y + (f.h - nh) / 2; } else { nw = nh * PHI; x = f.x + (f.w - nw) / 2; }
-          S.h = 0;
-        } else S.h = nh / H;
-        S.w = nw / W; S.x = x / W; S.y = y / H; keepIn();
-      }
+      } else if (drag.h.length === 1) pullEdge(drag.h, f, dx, dy, free, drag.freed);
       else {
         // D4: a corner pull keeps the golden rectangle; Shift (or the Free switch) frees it
         const right = drag.h.includes("e"), bottom = drag.h.includes("s");
@@ -559,6 +575,7 @@
     svg.addEventListener("lostpointercapture", end);
 
     // ---------- keyboard (when the frame has focus) ----------
+    g.addEventListener("blur", () => { if (edgeSel) { edgeSel = null; const m = g.querySelector(".ov-pulling"); if (m) m.remove(); } });
     g.addEventListener("keydown", (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       const k = e.key, st = e.shiftKey ? 10 : 1; let hit = true;
@@ -575,6 +592,24 @@
         const d = k === "ArrowRight" || k === "ArrowUp" ? 1 : -1;
         S.grot = k === "Home" ? 0 : (((S.grot + d * st) % 360) + 360) % 360;
         e.preventDefault(); e.stopPropagation(); refocus = "garm"; render(); commit(); return;
+      }
+      // D10: E picks a side (a strip's ends too) and the arrow keys pull it; Shift steps 10 px; E again moves on to the next side and then ends it
+      if (e.target === g && (k === "e" || k === "E" || edgeSel)) {
+        const ss = sidesOf();
+        const stop = () => { edgeSel = null; const m = g.querySelector(".ov-pulling"); if (m) m.remove(); };
+        if (k === "e" || k === "E") {
+          const i = edgeSel ? ss.indexOf(edgeSel) : -1; edgeSel = i + 1 < ss.length ? ss[i + 1] : null;
+          e.preventDefault(); e.stopPropagation(); render();
+          say(edgeSel ? "Pulling the " + SIDE[edgeSel] + (S.shape === "frame" ? " edge" : " end") + ". The arrow keys pull it, Shift for 10 pixels, E for the next " + (S.shape === "frame" ? "edge" : "end") + ", Escape to stop." : "Not pulling a " + (S.shape === "frame" ? "side" : "end") + " any more.");
+          return;
+        }
+        const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+        if (mv && edgeSel) {
+          e.preventDefault(); e.stopPropagation(); pullEdge(edgeSel, frame(), mv[0] * st, mv[1] * st, S.free, S.h !== 0); render(); commit();
+          const f = frame(); say(S.shape === "frame" ? f.w.toFixed(0) + " by " + f.h.toFixed(0) + " pixels" : Math.max(f.w, f.h).toFixed(0) + " pixels long"); return;
+        }
+        if (k === "Escape" && edgeSel) { e.preventDefault(); e.stopPropagation(); stop(); say("Stopped pulling."); return; }
+        if (k !== "Shift" && k !== "Tab" && edgeSel) stop();
       }
       if (onOne && (k === "[" || k === "]")) refocus = e.target.getAttribute("data-ax");
       if (k === "ArrowLeft") S.x -= st / W; else if (k === "ArrowRight") S.x += st / W;
