@@ -4,7 +4,7 @@
 // Cache Storage is shared by every page on this origin (sacred-geometry.github.io), so only caches named with this
 // prefix are ours to clear: the other Sacred Geometry pages' caches are left alone (outside audit, Dec 2026).
 const PREFIX = "phi-checker-";
-const CACHE = PREFIX + "v8";
+const CACHE = PREFIX + "v9";
 const FILES = [
   "./", "index.html", "privacy.html", "css/phi-checker.css",
   "js/phi-core.js", "js/golden.js", "js/overlay.js", "js/measure.js", "js/magnifier.js", "js/reach.js", "js/demo.js", "js/install.js",

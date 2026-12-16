@@ -201,7 +201,7 @@ for (const [f, src] of Object.entries(text)) {
     }
     // the marks on an edge: mark n sits at u·Φⁿ, so each mark over the 1 mark is its label's value
     for (const u of [37.5, 100, 233.3]) for (let unit = um ? +um[1] : -6; unit <= (um ? +um[2] : 6); unit++) {
-      const uu = u * P.value(unit), ms = P.marks(uu, 1e9, lo, hi, 0);
+      const uu = u * P.value(unit), ms = P.marks(uu, 1e15, lo, hi, 0);
       if (ms.length !== hi - lo + 1) { bad(`js/phi-core.js: marks() dropped a mark on a long edge.`); break; }
       for (const m of ms) if (!close(m.d / uu, PHI ** m.n) || m.label !== P.label(m.n)) bad(`js/phi-core.js: mark ${m.label} sits at ${m.d / uu} units, want Φ^${m.n}.`);
     }
