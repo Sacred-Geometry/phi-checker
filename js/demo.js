@@ -51,7 +51,7 @@ const PAGE_DEF = { zoom: 3, at: "off", guides: true };
 const ZOOMS = [2, 3, 5, 8, 10, 13];
 const saved = store.get("state", {});
 const P = { zoom: [2, 3, 5, 8, 10, 13].includes(saved.zoom) ? saved.zoom : PAGE_DEF.zoom, at: saved.at === "on" ? "on" : PAGE_DEF.at, guides: typeof saved.guides === "boolean" ? saved.guides : PAGE_DEF.guides };
-let W = 800, H = 494, measuring = false, loupeOn = false, hover = null, ov = null, mg = null;
+let W = 800, H = 494, measuring = false, lp = null, hover = null, ov = null, mg = null;
 // measuring: the chain of kept points { x, y, kind, label }, what the next click would keep (mh), and what a click may snap to (cand)
 let pts = [], mh = null, cand = { points: [], segs: [], circles: [] }, kc = null, shown = false;
 
@@ -155,11 +155,11 @@ const stripTools = {
     { t: "acts", when: () => measuring, opts: [["Measure", () => $("m-run").click()], ["Undo", () => $("m-undo").click(), "Undo the last point"], ["Clear", () => $("m-clear").click()], ["Copy", () => $("m-copy").click(), "Copy the results as text"]] },
     { t: "switch", label: "Golden angle at each corner", get: () => P.guides, set: (v) => setGuides(v) },
     { t: "note", text: "Click point after point on the drawing. Clicks snap to corners and edges of the drawing and of the frame; hold Shift for a free point. Measure gives each length, each ratio, the nearest power of Φ and each corner's angle against the golden angle, below the drawing." } ] },
-  loupe: { name: "Magnifier", on: () => loupeOn, items: [
-    { t: "switch", label: "Magnifier on", get: () => loupeOn, set: (v) => setLoupe(v) },
-    { t: "chips", label: "Magnification", opts: ZOOMS.map((z) => [z, z + "×"]), get: () => P.zoom, set: (z) => { P.zoom = z; syncZoom(); save(); if (hover) moveLoupe(...hover); } },
-    { t: "chips", label: "Where it sits", opts: [["on", "On the cursor"], ["off", "Beside it"]], get: () => P.at, set: (v) => { P.at = v; syncAt(); save(); } },
-    { t: "note", text: "+ and − step the magnification while it is on." } ] },
+  loupe: { name: "Magnifier", on: () => !!lp && lp.get().on, items: [
+    { t: "switch", label: "Magnifier on", get: () => !!lp && lp.get().on, set: (v) => lp.setOn(v) },
+    { t: "chips", label: "Magnification", opts: ZOOMS.map((z) => [z, z + "×"]), get: () => P.zoom, set: (z) => lp.setZoom(z) },
+    { t: "chips", label: "Where it sits", opts: [["on", "On the cursor"], ["off", "Beside it"]], get: () => P.at, set: (v) => lp.setAt(v) },
+    { t: "note", text: "+ and − step the magnification while it is on; so does Alt with the mouse wheel over the drawing." } ] },
 };
 
 ov = PhiOverlay.create({
@@ -167,7 +167,7 @@ ov = PhiOverlay.create({
   state: saved,
   size: () => ({ W, H }),
   tools: stripTools,
-  onRender: (info) => { readout(info); if (loupeOn && hover) moveLoupe(hover[0], hover[1]); },
+  onRender: (info) => { readout(info); if (lp) lp.refresh(); },
   onCommit: (st) => { save(st); speak(); syncDock(); },
   onHide: () => { speak(); readout(null); const b = $("read").querySelector("button"); if (b) b.focus(); },
   onShow: () => {},
@@ -198,16 +198,15 @@ stage.addEventListener("pointerup", (e) => {
   stage.focus({ preventScroll: true });   // back to the drawing, so the keys go on measuring rather than moving or hiding the frame
 });
 stage.addEventListener("pointermove", (e) => {
-  const p = toLocal(e); hover = p; if (loupeOn) moveLoupe(p[0], p[1]);
+  const p = toLocal(e); hover = p; lp.move(e.clientX, e.clientY);
   if (measuring) { mh = onFrame(e) && e.buttons ? null : snapAt(p, e.shiftKey); drawMeasure(); }
 });
-stage.addEventListener("pointerleave", () => { hover = null; if (loupeOn) $("loupe").style.display = "none"; if (measuring && document.activeElement !== stage) { mh = null; drawMeasure(); } });
+stage.addEventListener("pointerleave", () => { hover = null; lp.hide(); if (measuring && document.activeElement !== stage) { mh = null; drawMeasure(); } });
 // Shift pressed or let go over the drawing: the preview follows at once
 const reSnap = (e) => { if (measuring && e.key === "Shift" && hover && document.activeElement !== stage) { mh = snapAt(hover, e.type === "keydown"); drawMeasure(); } };
 document.addEventListener("keydown", reSnap); document.addEventListener("keyup", reSnap);
 
 document.addEventListener("keydown", (e) => {
-  if (loupeOn && (e.key === "+" || e.key === "-") && !(e.target && e.target.closest && e.target.closest("[data-phi-checker]"))) stepZoom(e.key === "+" ? 1 : -1);
   if (e.key === "Escape") { closeMenus(); if (measuring) setMeasure(false); }
 });
 
@@ -264,7 +263,7 @@ syncShape();
 syncDock();
 $("b-reset").addEventListener("click", () => {
   $("o-more").checked = false; $("o-ext").checked = false; $("o-free").checked = false; opShow(PhiOverlay.DEFAULTS.op);
-  Object.assign(P, PAGE_DEF); syncZoom(); syncAt();
+  Object.assign(P, PAGE_DEF); lp.setZoom(P.zoom, true); lp.setAt(P.at);
   ov.set(PhiOverlay.DEFAULTS); ov.show(); syncShape();
 });
 
@@ -346,32 +345,32 @@ stage.addEventListener("keydown", (e) => {
   }
   else if (k === "Backspace" || k === "Delete") undo();
   else return;
-  e.preventDefault(); drawMeasure();
+  e.preventDefault(); drawMeasure(); if (mh) loupeAtLocal([mh.x, mh.y]);
 });
 
 // ---------- magnifier ----------
+// js/magnifier.js draws the loupe; here it magnifies the page's own drawing, with a styled copy of the frame laid on top
+// (the frame lives in a closed shadow root, out of reach of <use>). The menu's buttons and the strip's toolbar read it through P.
 $("zooms").innerHTML = ZOOMS.map((z) => `<button type="button" class="chip" data-z="${z}" aria-pressed="${z === P.zoom}">${z}×</button>`).join("");
-function syncZoom() { document.querySelectorAll("[data-z]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.z === P.zoom))); $("lz").textContent = P.zoom + "×"; if (ov) ov.refreshTools(); }
-document.querySelectorAll("[data-z]").forEach((b) => b.addEventListener("click", () => { P.zoom = +b.dataset.z; syncZoom(); save(); if (hover) moveLoupe(...hover); }));
 const atBtns = [...document.querySelectorAll("[data-at]")];
-function syncAt() { atBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.at === P.at))); if (ov) ov.refreshTools(); }
-atBtns.forEach((b) => b.addEventListener("click", () => { P.at = b.dataset.at; syncAt(); save(); }));
-function stepZoom(d) { const i = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(P.zoom) + d)); P.zoom = ZOOMS[i]; syncZoom(); save(); if (hover) moveLoupe(...hover); }
-function setLoupe(on) { loupeOn = on; $("o-loupe").checked = on; $("b-loupe").setAttribute("aria-pressed", String(on)); if (!on) $("loupe").style.display = "none"; if (ov) ov.refreshTools(); }
-$("o-loupe").addEventListener("change", (e) => setLoupe(e.target.checked));
-function moveLoupe(x, y) {
-  const L = $("loupe"), b = scene.getBoundingClientRect(), k = b.width / W, D = 168, sz = D / k / P.zoom;
-  const ls = $("lsvg"); ls.setAttribute("viewBox", `${x - sz / 2} ${y - sz / 2} ${sz} ${sz}`);
-  // the frame lives in a shadow root, out of reach of <use>: the loupe shows a styled copy of it
-  $("lov").replaceChildren(...(ov.visible() ? [ov.snapshot()] : []));
-  const lx = $("lx"); lx.replaceChildren();
-  el("line", { x1: x - sz * 0.12, y1: y, x2: x + sz * 0.12, y2: y, style: "stroke:var(--accent)", "stroke-width": 1.2 / P.zoom }, lx);
-  el("line", { x1: x, y1: y - sz * 0.12, x2: x, y2: y + sz * 0.12, style: "stroke:var(--accent)", "stroke-width": 1.2 / P.zoom }, lx);
-  let px = x * k - D / 2, py = y * k - D / 2;
-  if (P.at === "off") { px += D * 0.62; py -= D * 0.62; if (py < 4) py += D * 1.24; if (px + D > b.width - 4) px -= D * 1.24; }
-  L.style.left = px + "px"; L.style.top = py + "px"; L.style.display = "block";
+function syncLoupe(s) {
+  P.zoom = s.zoom; P.at = s.at;
+  document.querySelectorAll("[data-z]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.z === s.zoom)));
+  atBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.at === s.at)));
+  $("o-loupe").checked = s.on; $("b-loupe").setAttribute("aria-pressed", String(s.on));
+  if (ov) ov.refreshTools();
 }
-syncZoom(); syncAt();
+lp = PhiMagnifier.create({
+  container: stage, zoom: P.zoom, at: P.at,
+  source: PhiMagnifier.drawingSource({ scene, size: () => ({ W, H }), overlay: () => (ov && ov.visible() ? ov.snapshot() : null) }),
+  onChange: (s) => { const was = P.zoom + P.at; syncLoupe(s); if (was !== P.zoom + P.at) save(); },
+});
+document.querySelectorAll("[data-z]").forEach((b) => b.addEventListener("click", () => lp.setZoom(+b.dataset.z)));
+atBtns.forEach((b) => b.addEventListener("click", () => lp.setAt(b.dataset.at)));
+$("o-loupe").addEventListener("change", (e) => lp.setOn(e.target.checked));
+syncLoupe(lp.get());
+// a keyboard cursor (measuring, drawing focused) takes the loupe with it
+function loupeAtLocal(p) { const b = scene.getBoundingClientRect(), k = b.width / W; lp.move(b.left + p[0] * k, b.top + p[1] * k); }
 
 // ---------- zoom note ----------
 function zoomNote() {

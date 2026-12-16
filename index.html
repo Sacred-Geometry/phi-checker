@@ -90,7 +90,7 @@
           <button type="button" class="chip" data-at="on" aria-pressed="false">On the cursor</button>
           <button type="button" class="chip" data-at="off" aria-pressed="true">Beside it</button>
         </div>
-        <p>+ and − step the magnification while it is on.</p>
+        <p>+ and − step the magnification while it is on; so does <kbd>Alt</kbd> with the mouse wheel over the drawing.</p>
       </div>
       <div class="menu" id="m-circles" hidden></div>
       <div class="menu" id="m-tri" hidden></div>
@@ -99,8 +99,7 @@
     </div>
     <div class="stage" id="stage">
       <svg id="scene" role="img" aria-labelledby="scene-t"><title id="scene-t">A temple front under a golden rectangle frame marked φ, 1 and Φ on each edge</title><g id="world"></g></svg>
-      <div class="loupe" id="loupe" aria-hidden="true"><svg id="lsvg"><use href="#world"/><g id="lov"></g><g id="lx"></g></svg><span class="zx" id="lz"></span></div>
-    </div>
+          </div>
     <div class="measure" id="measure" hidden>
       <div class="bar"><b>Measure</b>
         <button type="button" class="chip" id="m-run">Measure</button><button type="button" class="chip" id="m-undo" aria-label="Undo the last point">Undo</button><button type="button" class="chip" id="m-clear">Clear</button><button type="button" class="chip" id="m-copy">Copy as text</button>
@@ -164,6 +163,7 @@
     <div class="card"><span class="pill">In development</span><h3>Offline app</h3><p>Install this page as an app and measure screenshots or photos you drop in, with no connection at all.</p><div class="btns"><a class="btn" aria-disabled="true" role="link">Install the app</a><a class="btn" aria-disabled="true" role="link">Download zip</a></div></div>
     <div class="card"><span class="pill">In development</span><h3>Desktop app</h3><p>A clear, always-on-top frame over any app or the desktop itself: drawing programs, PDFs, photos, video. Planned for Windows, macOS and Linux.</p><div class="btns"><a class="btn" aria-disabled="true" role="link">Windows</a><a class="btn" aria-disabled="true" role="link">macOS</a><a class="btn" aria-disabled="true" role="link">Linux</a></div></div>
   </div>
+  <p class="hint">An extension can't draw on browser settings and store pages, some built-in PDF viewers, or anything outside the browser. It says so when it can't start, and the desktop app covers those. Its magnifier works from a picture of the visible tab, taken only when you turn the magnifier on and never saved or sent.</p>
   <p class="hint">Browsers install extensions from their own stores. Until the listings are live, the download comes with short steps for loading it by hand.</p>
 </section>
 
@@ -194,6 +194,8 @@
 <script src="js/golden.js"></script>
 <script src="js/overlay.js"></script>
 <script src="js/measure.js"></script>
+<script src="js/magnifier.js"></script>
+<script src="js/reach.js"></script>
 <script src="js/demo.js"></script>
 </body>
 </html>
