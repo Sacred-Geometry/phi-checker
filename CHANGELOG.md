@@ -1,12 +1,17 @@
 # Changelog
 
-Phi Checker · Golden Calipers. Versions: the page and the release share the tag (`v1.0`); the extension's manifest says `1.0`, the desktop app `1.0.0`.
+Phi Checker · Golden Calipers. Versions: the page and the release share the tag (`v1.1`); the extension's manifest says `1.1`, the desktop app `1.1.0`.
 
-## Unreleased
+## 1.1 (December 16, 2026)
+
+Notes for the GitHub release: [docs/release-notes/v1.1.md](docs/release-notes/v1.1.md).
 
 - Corners are drawn as two short marks along the edges, with a transparent target, so nothing covers the start of a mark. The label of a 1 whose handle steps out from a corner now sits beyond the handle, not under it.
 - Pull a frame from any side: each edge is a pull zone (a golden frame stays golden, centered across the pull; a freed frame changes only that dimension; Shift frees a golden one). A strip is pulled from either end.
-- The frame's toolbar has a grip at its head: drag it to move the toolbar without moving the frame, click it to put the toolbar back. A narrow frame (under 56 px high) no longer loses its toolbar; it sits just beyond the right edge. New state keys `rx` and `ry`.
+- The frame's toolbar has a grip at its head: drag it to move the toolbar without moving the frame, click it to put the toolbar back. A narrow frame (under 56 px high) no longer loses its toolbar; it sits just beyond the right edge. New state keys `rx` and `ry`; Reset puts the toolbar back.
+- From the keyboard, with the frame focused: **E** picks an edge (a strip's end), the arrow keys pull it (Shift: 10 px), **E** again moves on to the next and then ends it, **Esc** stops. The picked edge is outlined.
+- On a touch screen each pull zone carries a small grip at its middle.
+- The how-to text (the Frame or strip menu, the READMEs, the frame's spoken description) now covers the grip and the edge pulls.
 
 ## 1.0 (December 16, 2026)
 
