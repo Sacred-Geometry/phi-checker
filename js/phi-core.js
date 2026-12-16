@@ -102,7 +102,22 @@
   });
   const goldenAngle = () => GOLDEN;
 
-  const api = Object.freeze({ PHI, phi, SQRT5, lucasFib, value, label, spoken, exactText, power, nearest, marks, goldenAngle });
+  // The angles of the golden triangle (36°–72°–72°), the gnomon (108°–36°–36°) and the regular pentagon, all multiples of 36° = 180°/5:
+  // cos 36° = Φ/2, cos 72° = φ/2 = 1/(2Φ), cos 108° = −φ/2. The exact cosine text is kept, and the degrees are recomputed from the multiple.
+  const REF_ANGLES = Object.freeze([1, 2, 3].map((k) => Object.freeze({
+    k, deg: 36 * k, rad: Math.PI * k / 5, label: 36 * k + "°", text: k + " × 180°/5",
+    cos: k === 1 ? "Φ/2" : k === 2 ? "φ/2" : MINUS + "φ/2", cosValue: k === 1 ? PHI / 2 : k === 2 ? phi / 2 : -phi / 2,
+  })));
+  const referenceAngles = () => REF_ANGLES;
+  // Which of 36°, 72° and 108° an angle (in degrees, 0 to 180) is nearest to, and the gap in degrees and percent. null for anything else.
+  function nearestAngle(deg) {
+    if (!(deg >= 0 && deg <= 180)) return null;
+    let best = REF_ANGLES[0];
+    for (const r of REF_ANGLES) if (Math.abs(deg - r.deg) < Math.abs(deg - best.deg)) best = r;
+    return { deg: best.deg, label: best.label, text: best.text, cos: best.cos, gap: deg - best.deg, gapPercent: (deg / best.deg - 1) * 100 };
+  }
+
+  const api = Object.freeze({ PHI, phi, SQRT5, lucasFib, value, label, spoken, exactText, power, nearest, marks, goldenAngle, referenceAngles, nearestAngle });
   root.PhiCore = api;
   if (typeof module === "object" && module && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

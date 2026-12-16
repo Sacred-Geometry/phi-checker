@@ -207,8 +207,90 @@ for (const [f, src] of Object.entries(text)) {
       if (!r.segs[1].nearest || r.segs[1].nearest.n !== 1 || r.segs[0].nearest.n !== 0) bad('js/measure.js: results() should read AB as 1 and BC as Φ in units of the 1.');
       if (!r.angles[0] || Math.abs(r.angles[0].gap) > 1e-9) bad(`js/measure.js: the angle at B should be the golden angle, got ${r.angles[0] && r.angles[0].deg}°.`);
       const tx = M.text(r);
-      if (!/BC ÷ AB = 1\.6180 = Φ/.test(tx) || !/∠ABC = 137\.51°/.test(tx)) bad('js/measure.js: text() does not read the golden chain back.');
+      if (!/BC ÷ AB = 1\.6180 = Φ/.test(tx) || !/∠ABC = 137\.51°/.test(tx) || !/nearest of 36°, 72°, 108°: 108°/.test(tx)) bad('js/measure.js: text() does not read the golden chain back.');
       if (!quiet) console.log(`golden angle: ${GA.deg.toFixed(10)}° = 180(3 − √5)° checked to 1e-12; measuring checked on a golden chain`);
+    }
+  }
+  // js/golden.js: the figures, laid out from the exact relations and recomputed here in floating point (checked to 1e-9; recomputed, not proved)
+  {
+    const gctx = vm.createContext({ PhiCore: P });
+    try { vm.runInContext(text['js/golden.js'] || '', gctx, { filename: 'js/golden.js' }); } catch (e) { bad(`js/golden.js does not run without a page: ${e.message}`); }
+    const G = gctx.PhiGolden;
+    if (!G) bad('js/golden.js must set globalThis.PhiGolden.');
+    else {
+      const PHI = (1 + Math.sqrt(5)) / 2, phi = PHI - 1, tol = 1e-9, close = (a, b, t = tol) => Math.abs(a - b) <= t * Math.max(1, Math.abs(b));
+      const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const ang = (a, b, c) => { const u = [a[0] - b[0], a[1] - b[1]], v = [c[0] - b[0], c[1] - b[1]]; return Math.acos((u[0] * v[0] + u[1] * v[1]) / Math.hypot(...u) / Math.hypot(...v)) * 180 / Math.PI; };
+      const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      // the angles 36°, 72° and 108°, and their exact cosines Φ/2, φ/2 and −φ/2
+      const RA = P.referenceAngles ? P.referenceAngles() : [];
+      if (RA.length !== 3 || RA.some((r, i) => r.deg !== 36 * (i + 1))) bad('js/phi-core.js: referenceAngles() should list 36°, 72° and 108°.');
+      else {
+        const want = [PHI / 2, phi / 2, -phi / 2];
+        RA.forEach((r, i) => { if (!close(Math.cos(r.deg * Math.PI / 180), want[i]) || !close(r.cosValue, want[i]) || !close(r.rad, r.deg * Math.PI / 180)) bad(`js/phi-core.js: cos ${r.deg}° should be ${r.cos}.`); });
+        const na = P.nearestAngle(100);
+        if (!na || na.deg !== 108 || !close(na.gap, -8) || P.nearestAngle(50).deg !== 36 || P.nearestAngle(60).deg !== 72 || P.nearestAngle(181) !== null) bad('js/phi-core.js: nearestAngle() picks the wrong angle.');
+      }
+      // rings
+      const rg = G.rings(100, 3, 4);
+      if (rg.length !== 8 || rg.some((q, i) => !close(q.r, 100 * PHI ** (q.n)) || (i && !close(q.r / rg[i - 1].r, PHI)))) bad('js/golden.js: rings() must grow by Φ outward and shrink by φ inward.');
+      // triangles and gnomons, nested
+      for (const kind of ['tri', 'gnomon']) {
+        const n = G.nested(kind, 6);
+        if (n.pieces.length !== 7 || n.cuts.length !== 6) bad(`js/golden.js: nested(${kind}, 6) should give 6 cuts and 7 pieces.`);
+        n.pieces.forEach((q, i) => {
+          const [X, Y, Z] = q.pts, a = [ang(Y, X, Z), ang(X, Y, Z), ang(X, Z, Y)], want = q.kind === 'tri' ? [36, 72, 72] : [108, 36, 36];
+          if (a.some((v, j) => !close(v, want[j], 1e-7))) bad(`js/golden.js: nested(${kind}) piece ${i} (${q.kind}) has angles ${a.map((v) => v.toFixed(4))}, want ${want}.`);
+          const legs = dist(X, Y), base = dist(Y, Z);
+          if (!close(dist(X, Z), legs) || !close(q.kind === 'tri' ? legs / base : base / legs, PHI)) bad(`js/golden.js: nested(${kind}) piece ${i} (${q.kind}) is not golden: legs ${legs}, base ${base}.`);
+        });
+        // each cut piece of the same kind is φ times as long as the shape it was cut from
+        const same = n.pieces.filter((q) => q.kind === (kind === 'tri' ? 'tri' : 'gnomon')), side = (q) => dist(q.pts[1], q.pts[2]);
+        for (let i = 1; i < same.length; i++) if (!close(side(same[i]) / side(same[i - 1]), phi, 1e-7) && !close(side(same[i]) / side(same[i - 1]), 1 / PHI, 1e-7)) bad(`js/golden.js: nested(${kind}) is not shrinking by φ (${side(same[i]) / side(same[i - 1])}).`);
+        const box = { x: 20, y: 30, w: 300, h: 200 }, t = G.triangles(box, kind, 3);
+        if (t.outline.some((p) => p[0] < box.x - 1e-6 || p[0] > box.x + box.w + 1e-6 || p[1] < box.y - 1e-6 || p[1] > box.y + box.h + 1e-6)) bad(`js/golden.js: triangles(${kind}) leaves its box.`);
+      }
+      // the field: a golden rectangle inside any box
+      for (const b of [{ x: 0, y: 0, w: 400, h: 400 }, { x: 5, y: 5, w: 100, h: 700 }, { x: 0, y: 0, w: 161.80339887498948, h: 100 }]) {
+        const f = G.goldenIn(b), r = Math.max(f.w, f.h) / Math.min(f.w, f.h);
+        if (!close(r, PHI, 1e-9) || f.x < b.x - 1e-9 || f.y < b.y - 1e-9 || f.x + f.w > b.x + b.w + 1e-9 || f.y + f.h > b.y + b.h + 1e-9) bad(`js/golden.js: goldenIn() gives ${JSON.stringify(f)} in ${JSON.stringify(b)}.`);
+      }
+      // spirals: clockwise quarter arcs that join end to end, each φ times the last, and the logarithmic spiral through the same corners
+      for (const [rect, mirror] of [[{ x: 10, y: 20, w: 100 * PHI, h: 100 }, false], [{ x: 10, y: 20, w: 100 * PHI, h: 100 }, true], [{ x: 0, y: 0, w: 100, h: 100 * PHI }, false], [{ x: 0, y: 0, w: 100, h: 100 * PHI }, true]]) {
+        const sp = G.spiral(rect, { mirror, log: true, turns: 8 }), tag = `spiral ${rect.w > rect.h ? 'landscape' : 'portrait'}${mirror ? ', mirrored' : ''}`;
+        if (sp.arcs.length !== 8) { bad(`js/golden.js: ${tag} should have 8 arcs.`); continue; }
+        sp.arcs.forEach((a, i) => {
+          if (!close(dist(a.from, a.center), a.r) || !close(dist(a.to, a.center), a.r) || !close(ang(a.from, a.center, a.to), 90, 1e-7)) bad(`js/golden.js: ${tag}, arc ${i} is not a quarter of a circle.`);
+          const turn = cross(a.center, a.from, a.to) > 0 ? 1 : 0;   // y down: a positive cross is clockwise on the screen
+          if (turn !== a.sweep || a.sweep !== (mirror ? 0 : 1)) bad(`js/golden.js: ${tag}, arc ${i} turns the wrong way.`);
+          if (i && (!close(dist(a.from, sp.arcs[i - 1].to), 0) || !close(a.r / sp.arcs[i - 1].r, phi, 1e-7))) bad(`js/golden.js: ${tag}, arc ${i} does not join the last or is not φ times it.`);
+        });
+        const near = (p) => Math.min(...sp.log.map((q) => dist(p, q)));
+        for (const j of sp.joins) if (near(j) > 0.05) bad(`js/golden.js: ${tag}: the logarithmic spiral misses the corner (${j.map((v) => v.toFixed(2))}).`);
+        // the pole: each quarter turn clockwise about it takes a corner to φ times as far (the opposite turn when mirrored)
+        const O = sp.pole;
+        for (let i = 0; i + 1 < sp.joins.length; i++) {
+          const a = sp.joins[i], b = sp.joins[i + 1];
+          if (!close(dist(b, O) / dist(a, O), phi, 1e-7) || !close(ang(a, O, b), 90, 1e-6)) bad(`js/golden.js: ${tag}: corner ${i + 1} to ${i + 2} is not a quarter turn shrinking by φ about the pole.`);
+        }
+      }
+      // pentagon: diagonal : side = Φ, the next pentagon is φ² as large, turned 180°, and sits on the pentagram's crossings
+      {
+        const pg = G.pentagon({ x: 0, y: 0, w: 300, h: 300 }, 3), v = pg.levels[0].verts, s0 = dist(v[0], v[1]);
+        for (let j = 0; j < 5; j++) {
+          if (!close(dist(v[j], v[(j + 1) % 5]), s0) || !close(dist(v[j], v[(j + 2) % 5]) / s0, PHI) || !close(ang(v[(j + 4) % 5], v[j], v[(j + 1) % 5]), 108, 1e-7)) bad('js/golden.js: pentagon() is not a regular pentagon with diagonal : side = Φ.');
+          if (!close(ang(v[(j + 2) % 5], v[j], v[(j + 3) % 5]), 36, 1e-7)) bad('js/golden.js: the pentagram tip should be 36°.');
+        }
+        pg.levels.forEach((lv, i) => { if (i && !close(lv.R / pg.levels[i - 1].R, phi * phi)) bad('js/golden.js: each inner pentagon should be φ² as large.'); });
+        const inner = pg.levels[1].verts, onLine = (p, a, b) => Math.abs(cross(a, b, p)) / dist(a, b);
+        for (let j = 0; j < 5; j++) {
+          const p = inner[j]; let hits = 0;
+          for (let k = 0; k < 5; k++) if (onLine(p, v[k], v[(k + 2) % 5]) < 1e-7) hits++;
+          if (hits < 2) bad('js/golden.js: the inner pentagon should sit on the pentagram\'s crossings.');
+        }
+        if (!(pg.cy - pg.R >= -1e-9 && Math.min(...pg.levels[0].verts.map((p) => p[0])) >= -1e-9 && Math.max(...pg.levels[0].verts.map((p) => p[1])) <= 300 + 1e-9)) bad('js/golden.js: pentagon() leaves its box.');
+      }
+      if (!quiet) console.log('golden figures: rings, triangles, gnomons, spirals and pentagon checked to 1e-9 (recomputed)');
     }
   }
   // one source: no other script may carry its own copy of the power formula
@@ -219,7 +301,7 @@ for (const [f, src] of Object.entries(text)) {
 }
 
 // ---------- required files ----------
-for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md', 'js/phi-core.js', 'js/overlay.js', 'js/measure.js']) {
+for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md', 'js/phi-core.js', 'js/golden.js', 'js/overlay.js', 'js/measure.js']) {
   try { await stat(join(root, f)); } catch { bad(`${f} is missing.`); }
 }
 

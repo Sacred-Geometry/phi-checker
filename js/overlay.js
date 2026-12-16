@@ -13,12 +13,17 @@
 // tools      optional host tools for the strip's toolbar: { measure, loupe }, each { name, icon, on(), items } (see CONTRIBUTING.md)
 (function (root) {
   "use strict";
-  const C = root.PhiCore;
+  const C = root.PhiCore, G = root.PhiGolden;
   if (!C) throw new Error("PhiOverlay needs js/phi-core.js loaded first.");
+  if (!G) throw new Error("PhiOverlay needs js/golden.js loaded after js/phi-core.js.");
   const { PHI, phi } = C;
   const NS = "http://www.w3.org/2000/svg";
 
-  const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 60, ext: false, more: false, free: false, circles: false, tri: false, spiral: false });
+  const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 60, ext: false, more: false, free: false,
+    circles: false, rout: 3, rin: 4, tri: false, tkind: "tri", tdepth: 6, spiral: false, skind: "arcs", mirror: false, pent: false, pkind: "both", pdepth: 2, glab: true });
+  // the values a state key may take, besides its type
+  const ENUM = { shape: ["frame", "h", "v"], tkind: ["tri", "gnomon"], skind: ["arcs", "log", "both"], pkind: ["both", "pentagon", "star"] };
+  const RANGE = { rout: [0, 5], rin: [0, 6], tdepth: [1, 8], pdepth: [1, 4] };
   const UNIT_MIN = -6, UNIT_MAX = 6;     // where the 1 mark may sit, as a power of Φ
   const KEEP = 24;                        // px of the frame that always stay inside the container
   const MINMARK = 6;                      // px: the nearest a mark may lie to the start of its edge
@@ -63,7 +68,19 @@
 .ov-ring{fill:none;stroke:var(--pc-violet);stroke-width:1}
 .ov-ring.base{stroke-width:1.6}
 .ov-tri{fill:none;stroke:var(--pc-teal);stroke-width:1.2}
+.ov-tri.o{stroke-width:1.7}
+.ov-tfill{stroke:none;fill-opacity:.1}
+.ov-tfill.tri{fill:var(--pc-teal)}
+.ov-tfill.gn{fill:var(--pc-violet)}
 .ov-spiral{fill:none;stroke:var(--pc-gold2);stroke-width:1.6}
+.ov-log{fill:none;stroke:var(--pc-one);stroke-width:1.3}
+.ov-pole{fill:var(--pc-one);stroke:var(--pc-surface);stroke-width:1}
+.ov-pent{fill:none;stroke:var(--pc-teal);stroke-width:1.2}
+.ov-star{fill:none;stroke:var(--pc-violet);stroke-width:1.2}
+.ov-field{fill:none;stroke:var(--pc-gold);stroke-width:.9;stroke-dasharray:5 4;pointer-events:none}
+.ov-gl{font:italic 600 11px var(--pc-serif);fill:var(--pc-ink);paint-order:stroke;stroke:var(--pc-surface);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+.ov-gl.t{fill:var(--pc-teal)}
+.ov-gl.v{fill:var(--pc-violet)}
 .ov-sq{fill:none;stroke:var(--pc-gold);stroke-width:.6;opacity:.7}
 .ov-tickhit{stroke:transparent;stroke-width:12;pointer-events:stroke}
 .pass .ov-tickhit{pointer-events:none}
@@ -112,34 +129,15 @@
 
   function el(tag, a, parent) { const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (parent) parent.appendChild(n); return n; }
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  function pick(s) { const o = {}; if (s) for (const k in DEFAULTS) if (k in s && typeof s[k] === typeof DEFAULTS[k]) o[k] = s[k]; return o; }
+  function pick(s) {
+    const o = {}; if (s) for (const k in DEFAULTS) if (k in s && typeof s[k] === typeof DEFAULTS[k]) o[k] = s[k];
+    for (const k in ENUM) if (k in o && !ENUM[k].includes(o[k])) delete o[k];
+    for (const k in RANGE) if (k in o) { if (Number.isFinite(o[k])) o[k] = clamp(Math.round(o[k]), RANGE[k][0], RANGE[k][1]); else delete o[k]; }
+    return o;
+  }
 
-  // Golden spiral of quarter arcs, clockwise: a square comes off the left, top, right, bottom of what remains.
-  function spiralPath(x, y, w, h) {
-    let d = "", side = 0;
-    for (let i = 0; i < 10 && w > 1.5 && h > 1.5; i++) {
-      const s = Math.min(w, h); let a, b;
-      if (side === 0) { a = [x, y + s]; b = [x + s, y]; x += s; w -= s; }
-      else if (side === 1) { a = [x, y]; b = [x + s, y + s]; y += s; h -= s; }
-      else if (side === 2) { a = [x + w, y]; b = [x + w - s, y + s]; w -= s; }
-      else { a = [x + s, y + h]; b = [x, y + h - s]; h -= s; }
-      if (!d) d = `M${a[0]} ${a[1]}`;
-      d += `A${s} ${s} 0 0 1 ${b[0]} ${b[1]}`;
-      side = (side + 1) % 4;
-    }
-    return d;
-  }
-  function spiralSquares(g, x, y, w, h) {
-    let side = 0;
-    for (let i = 0; i < 8 && w > 2 && h > 2; i++) {
-      const s = Math.min(w, h);
-      if (side === 0) { el("line", { x1: x + s, y1: y, x2: x + s, y2: y + h, class: "ov-sq" }, g); x += s; w -= s; }
-      else if (side === 1) { el("line", { x1: x, y1: y + s, x2: x + w, y2: y + s, class: "ov-sq" }, g); y += s; h -= s; }
-      else if (side === 2) { el("line", { x1: x + w - s, y1: y, x2: x + w - s, y2: y + h, class: "ov-sq" }, g); w -= s; }
-      else { el("line", { x1: x, y1: y + h - s, x2: x + w, y2: y + h - s, class: "ov-sq" }, g); h -= s; }
-      side = (side + 1) % 4;
-    }
-  }
+  const n2 = (v) => Math.round(v * 100) / 100;
+  const centroid = (pts) => [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length];
 
   function create(opts) {
     const o = opts || {};
@@ -212,6 +210,84 @@
       const px = horiz ? MARGIN : MARGIN + PAD, py = horiz ? MARGIN + PAD : MARGIN + 12;
       S.x = clamp(f.x, px, Math.max(px, W - px - bw)) / W;
       S.y = clamp(f.y, py, Math.max(py, H - py - bh)) / H;
+    }
+
+    // The golden field: the golden rectangle the circles, triangles, spiral and pentagon are drawn on. A golden frame is its own field.
+    // A freed frame gets the largest golden rectangle inside it (I7), and a strip gets a golden cell on its measured edge, as long as the
+    // strip and on the side with more room (I19), so none of these ever needs the frame back.
+    function field(f) {
+      if (S.shape === "frame") return G.goldenIn(f);
+      const horiz = S.shape === "h", t = (horiz ? f.w : f.h) * phi;
+      if (horiz) { const below = H - (f.y + f.h), r = below >= t || below >= f.y ? f.y + f.h : f.y - t; return { x: f.x, y: r, w: f.w, h: t }; }
+      const right = W - (f.x + f.w), r = right >= t || right >= f.x ? f.x + f.w : f.x - t;
+      return { x: r, y: f.y, w: t, h: f.h };
+    }
+    // Draws the figures that are on and notes their snap targets; returns the labels, to be drawn above the frame.
+    function figures(f) {
+      const L = [], fd = field(f), own = S.shape === "frame" && G.isGolden(f) && fd.w === f.w && fd.h === f.h;
+      const any = S.circles || S.tri || S.spiral || S.pent, tp = (x, y, label) => targets.points.push({ x, y, label }), ts = (a, b, label) => targets.segs.push({ x1: a[0], y1: a[1], x2: b[0], y2: b[1], label });
+      const line = (a, b, cls) => el("line", { x1: n2(a[0]), y1: n2(a[1]), x2: n2(b[0]), y2: n2(b[1]), class: cls }, g);
+      const poly = (pts, cls) => el("path", { d: "M" + pts.map((p) => n2(p[0]) + " " + n2(p[1])).join("L") + "Z", class: cls }, g);
+      if (any && !own) {
+        el("rect", { x: n2(fd.x), y: n2(fd.y), width: n2(fd.w), height: n2(fd.h), class: "ov-field" }, g);
+        for (const [x, y] of [[fd.x, fd.y], [fd.x + fd.w, fd.y], [fd.x + fd.w, fd.y + fd.h], [fd.x, fd.y + fd.h]]) tp(x, y, "golden field corner");
+        if (S.glab && fd.w > 90) L.push({ x: fd.x + 8, y: fd.y + 15, a: "start", t: S.shape === "frame" ? "golden rectangle inside the frame" : "golden cell of the strip" });
+      }
+      if (S.circles) {
+        const cx = fd.x + fd.w / 2, cy = fd.y + fd.h / 2, r0 = Math.min(fd.w, fd.h) / 2; let lastR = 0;
+        for (const q of G.rings(r0, S.rout, S.rin)) {
+          if (!(q.r > 2 && q.r < Math.max(W, H) * 1.2)) continue;
+          el("circle", { cx: n2(cx), cy: n2(cy), r: n2(q.r), class: "ov-ring" + (q.n === 0 ? " base" : "") }, g);
+          targets.circles.push({ cx, cy, r: q.r, label: "golden circle " + q.label });
+          const lx = cx + q.r * Math.SQRT1_2, ly = cy - q.r * Math.SQRT1_2;
+          if (S.glab && q.r - lastR >= 14 && lx > 8 && lx < W - 8 && ly > 14 && ly < H - 6) { L.push({ x: lx + 3, y: ly - 3, a: "start", t: q.label, c: "v" }); lastR = q.r; }
+        }
+        tp(cx, cy, "center of the circles");
+      }
+      if (S.tri) {
+        const tr = G.triangles(fd, S.tkind, S.tdepth), name = S.tkind === "gnomon" ? "gnomon" : "triangle";
+        for (const q of tr.pieces) poly(q.pts, "ov-tfill " + (q.kind === "tri" ? "tri" : "gn"));
+        poly(tr.outline, "ov-tri o");
+        for (const c of tr.cuts) { line(c[0], c[1], "ov-tri"); tp(c[1][0], c[1][1], "cut point of the " + name); ts(c[0], c[1], "cut of the " + name); }
+        tr.outline.forEach((p, i) => { const q = tr.outline[(i + 1) % 3]; tp(p[0], p[1], (i === 0 ? "apex" : "base corner") + " of the " + name); ts(p, q, "side of the " + name); });
+        if (S.glab && tr.k * 0.55 > 38) { const m = centroid(tr.outline); tr.outline.forEach((p, i) => { const d = Math.hypot(m[0] - p[0], m[1] - p[1]) || 1, w = Math.min(30, d * 0.45); L.push({ x: p[0] + (m[0] - p[0]) / d * w, y: p[1] + (m[1] - p[1]) / d * w + 4, t: tr.angles[i] + "°", c: "t" }); }); }
+      }
+      if (S.spiral) {
+        const arcs = S.skind !== "log", log = S.skind !== "arcs", sp = G.spiral(fd, { mirror: S.mirror, log });
+        if (arcs) {
+          for (const q of sp.squares) line(q[0], q[1], "ov-sq");
+          const a = sp.arcs; let d = "M" + n2(a[0].from[0]) + " " + n2(a[0].from[1]);
+          for (const q of a) d += "A" + n2(q.r) + " " + n2(q.r) + " 0 0 " + q.sweep + " " + n2(q.to[0]) + " " + n2(q.to[1]);
+          el("path", { d, class: "ov-spiral" }, g);
+          sp.joins.forEach((p, i) => tp(p[0], p[1], "spiral corner " + (i + 1)));
+        }
+        if (log) el("path", { d: "M" + sp.log.map((p) => n2(p[0]) + " " + n2(p[1])).join("L"), class: "ov-log" }, g);
+        el("circle", { cx: n2(sp.pole[0]), cy: n2(sp.pole[1]), r: 3, class: "ov-pole" }, g);
+        tp(sp.pole[0], sp.pole[1], "pole of the spiral");
+        if (S.glab && fd.w > 90) L.push({ x: sp.pole[0] + 7, y: sp.pole[1] - 6, a: "start", t: "pole", c: "" });
+      }
+      if (S.pent) {
+        const pg = G.pentagon(fd, S.pdepth);
+        pg.levels.forEach((lv, i) => {
+          const v = lv.verts, nm = i === 0 ? "" : " (inner " + i + ")";
+          if (S.pkind !== "star") { poly(v, "ov-pent"); v.forEach((p, j) => ts(p, v[(j + 1) % 5], "pentagon side" + nm)); }
+          if (S.pkind !== "pentagon") { el("path", { d: "M" + [0, 2, 4, 1, 3].map((j) => n2(v[j][0]) + " " + n2(v[j][1])).join("L") + "Z", class: "ov-star" }, g); v.forEach((p, j) => ts(p, v[(j + 2) % 5], "pentagram line" + nm)); }
+          v.forEach((p) => tp(p[0], p[1], (S.pkind === "star" ? "pentagram" : "pentagon") + " corner" + nm));
+        });
+        if (S.glab && pg.R > 50) {
+          // the side is 1 and the diagonal Φ; a corner of the pentagon is 108° and a tip of the pentagram 36°
+          const v = pg.levels[0].verts, toward = (p, k) => { const d = Math.hypot(pg.cx - p[0], pg.cy - p[1]) || 1; return [p[0] + (pg.cx - p[0]) / d * k, p[1] + (pg.cy - p[1]) / d * k + 4]; };
+          if (S.pkind !== "star") {
+            const m = [(v[0][0] + v[1][0]) / 2, (v[0][1] + v[1][1]) / 2], o = toward(m, -10), c = toward(v[1], 26);
+            L.push({ x: o[0], y: o[1] - 4, t: "1", c: "t" }); if (pg.R > 80) L.push({ x: c[0], y: c[1], t: "108°", c: "t" });
+          }
+          if (S.pkind !== "pentagon") {
+            const m = [(v[0][0] + v[2][0]) / 2, (v[0][1] + v[2][1]) / 2], o = toward(m, 0), c = toward(v[0], 24);
+            L.push({ x: o[0] + 8, y: o[1] - 6, a: "start", t: "Φ", c: "v" }); if (pg.R > 80) L.push({ x: c[0], y: c[1], t: "36°", c: "v" });
+          }
+        }
+      }
+      return L;
     }
 
     // marks along a side: from (x0, y0) in direction (dx, dy), edge length len, outward normal (nx, ny); id and name say which edge
@@ -305,18 +381,8 @@
       fitUnit();
       const f = frame(), u = unitPx(f), cx = f.x + f.w / 2, cy = f.y + f.h / 2;
       tips = {};
-      // golden overlays first, under the frame
-      if (S.circles) { const r0 = (S.shape === "frame" ? Math.min(f.w, f.h) : Math.max(f.w, f.h) * phi) / 2; for (let n = -4; n <= 3; n++) { const r = r0 * C.value(n); if (r > 2 && r < W * 1.2) { el("circle", { cx, cy, r, class: "ov-ring" + (n === 0 ? " base" : "") }, g); targets.circles.push({ cx, cy, r, label: "golden circle " + C.label(n) }); } } targets.points.push({ x: cx, y: cy, label: "center of the circles" }); }
-      if (S.tri && S.shape === "frame") {
-        // golden triangle: apex at the top middle, legs : base = Φ, base on the bottom edge
-        const hgt = f.h, base = 2 * hgt * Math.tan(Math.PI / 10), bx = cx - base / 2;
-        const A = [cx, f.y], B = [bx + base, f.y + hgt], Cc = [bx, f.y + hgt];
-        el("path", { d: `M${A}L${B}L${Cc}Z`, class: "ov-tri" }, g);
-        // apex X, base Y Z: the cut from Z meets XY at D with YD = XY·φ², leaving the golden triangle Z Y D and a gnomon
-        let P = [A, B, Cc];
-        for (let i = 0; i < 6; i++) { const [X, Y, Z] = P, k = phi * phi, D = [Y[0] + (X[0] - Y[0]) * k, Y[1] + (X[1] - Y[1]) * k]; el("line", { x1: Z[0], y1: Z[1], x2: D[0], y2: D[1], class: "ov-tri" }, g); P = [Z, Y, D]; }
-      }
-      if (S.spiral && S.shape === "frame") { spiralSquares(g, f.x, f.y, f.w, f.h); el("path", { d: spiralPath(f.x, f.y, f.w, f.h), class: "ov-spiral" }, g); }
+      // golden overlays first, under the frame, on the golden field: the frame itself when it is golden
+      const figLabels = figures(f);
       // the frame; opacity softens the fill and the labels, never the lines
       lg = el("g", { class: "ov-labs", opacity: labelOpacity() }, g);
       el("rect", { x: f.x, y: f.y, width: f.w, height: f.h, class: "ov-fill ov-body", "fill-opacity": (S.op / 100 * 0.4).toFixed(3), "data-h": "move" }, g);
@@ -334,6 +400,7 @@
       else { sideMarks(f.x, f.y + f.h, 0, -1, f.h, -1, 0, u, true, "left", "left"); sideMarks(f.x + f.w, f.y + f.h, 0, -1, f.h, 1, 0, u, false, "right", "right"); }
       // the scale's name, when the steps are expanded
       if (S.more && f.w > 150 && f.h > 44) { const cap = el("text", { x: f.x + 10, y: f.y + 18, class: "ov-cap" }, lg); cap.textContent = "Powers of φ · 1 at " + C.label(S.unit); }
+      if (figLabels.length) { const fl = el("g", { class: "ov-fl" }, g); for (const q of figLabels) { const t = el("text", { x: n2(q.x), y: n2(q.y), "text-anchor": q.a || "middle", class: "ov-gl" + (q.c ? " " + q.c : "") }, fl); t.textContent = q.t; } }
       // corner handles
       const cs = S.shape === "frame" ? [[f.x, f.y, "nw"], [f.x + f.w, f.y, "ne"], [f.x + f.w, f.y + f.h, "se"], [f.x, f.y + f.h, "sw"]] : S.shape === "h" ? [[f.x + f.w, f.y + f.h / 2, "e"]] : [[f.x + f.w / 2, f.y, "n"]];
       for (const [hx, hy, k] of cs) if (coarse()) el("rect", { x: hx - 22, y: hy - 22, width: 44, height: 44, class: "ov-hit", "data-h": k, style: "cursor:pointer" }, g);
@@ -421,6 +488,7 @@
       measure: '<g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M6.7 16.6L17.3 7.4"/><path d="M5 3v4M3 5h4" stroke-linecap="round"/></g>',
       circles: '<g fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="3.8"/></g>',
       tri: '<path d="M12 2.5L18.2 21.5H5.8Z M5.8 21.5L15.8 13.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
+      pent: '<g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M12 2.5l9 6.5-3.4 10.5H6.4L3 9z"/><path d="M12 2.5l5.6 17H6.4L21 9H3z" opacity=".75"/></g>',
       spiral: '<path d="M2 19A12 12 0 0 1 14 7A7.4 7.4 0 0 1 21.4 14.4A4.6 4.6 0 0 1 16.8 19A2.8 2.8 0 0 1 14 16.2" fill="none" stroke="currentColor" stroke-width="1.6"/>',
       loupe: '<g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6" stroke-linecap="round"/></g>',
       min: '<rect x="1.5" y="8" width="21" height="8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 8v8M15.5 8v8" stroke="currentColor"/>',
@@ -436,7 +504,35 @@
       out.push(S.unit === 0 ? "1 = " + u.toFixed(1) + " px" : "1 at " + C.label(S.unit) + " = " + u.toFixed(1) + " px", dpr().toFixed(2) + " screen px per CSS px");
       return out;
     }
-    const goldenOnly = "Drawn on the golden rectangle: turning it on brings the frame back.";
+    // The golden figures' tools, shared by the strip's toolbar and the demo's dock (through figureTools). Each has a switch first, then its options.
+    const chipsOf = (label, key, vals) => ({ t: "chips", label, opts: vals.map((v) => (Array.isArray(v) ? v : [v, String(v)])), get: () => S[key], set: (v) => set({ [key]: v }) });
+    const labelsItem = { t: "switch", label: "Label angles and ratios", get: () => S.glab, set: (v) => set({ glab: v }) };
+    const figTools = [
+      { id: "circles", name: "Golden circles", icon: "circles", on: () => S.circles, items: [
+        { t: "switch", label: "Golden circles", get: () => S.circles, set: (v) => set({ circles: v }) },
+        chipsOf("Rings outward, each Φ times the last", "rout", [0, 1, 2, 3, 4, 5]),
+        chipsOf("Rings inward, each φ times the last", "rin", [0, 1, 2, 3, 4, 5, 6]),
+        labelsItem,
+        { t: "note", text: "The base ring (1) is the golden field's inscribed circle. Rings are labeled by their power of Φ." } ] },
+      { id: "tri", name: "Golden triangles and gnomons", icon: "tri", on: () => S.tri, items: [
+        { t: "switch", label: "Golden triangles and gnomons", get: () => S.tri, set: (v) => set({ tri: v }) },
+        chipsOf("Outer shape", "tkind", [["tri", "Triangle 36°–72°–72°"], ["gnomon", "Gnomon 108°–36°–36°"]]),
+        chipsOf("Nested cuts", "tdepth", [1, 2, 4, 6, 8]),
+        labelsItem,
+        { t: "note", text: "A triangle has legs : base = Φ : 1; a cut from a base corner leaves a gnomon and a golden triangle φ times as long. A gnomon has base : legs = Φ : 1." } ] },
+      { id: "spiral", name: "Golden spiral", icon: "spiral", on: () => S.spiral, items: [
+        { t: "switch", label: "Golden spiral", get: () => S.spiral, set: (v) => set({ spiral: v }) },
+        chipsOf("Kind", "skind", [["arcs", "Quarter turns"], ["log", "True logarithmic"], ["both", "Both"]]),
+        { t: "switch", label: "Mirror (turns counterclockwise)", get: () => S.mirror, set: (v) => set({ mirror: v }) },
+        labelsItem,
+        { t: "note", text: "Quarter arcs run clockwise through the squares of a golden rectangle. The logarithmic spiral r = a·Φ^(2θ/π) passes through the same corners and winds to the pole." } ] },
+      { id: "pent", name: "Pentagon and pentagram", icon: "pent", on: () => S.pent, items: [
+        { t: "switch", label: "Pentagon and pentagram", get: () => S.pent, set: (v) => set({ pent: v }) },
+        chipsOf("Show", "pkind", [["both", "Both"], ["pentagon", "Pentagon"], ["star", "Pentagram"]]),
+        chipsOf("Nested pentagons", "pdepth", [1, 2, 3, 4]),
+        labelsItem,
+        { t: "note", text: "Diagonal : side = Φ : 1. The pentagram's inner pentagon is the outer one turned 180° and scaled by φ²." } ] },
+    ];
     const T = o.tools || {};
     const tools = [
       { id: "powers", name: "Powers of φ", sym: "Φ", items: [
@@ -455,15 +551,7 @@
         { t: "note", text: "Lines stay crisp. At 0 the fill is clear and the labels stay faintly visible." },
         { t: "switch", label: "Extend phi marks", get: () => S.ext, set: (v) => set({ ext: v }) } ] },
       T.measure && Object.assign({ id: "measure", icon: "measure" }, T.measure),
-      { id: "circles", name: "Golden circles", icon: "circles", on: () => S.circles, items: [
-        { t: "switch", label: "Golden circles", get: () => S.circles, set: (v) => set({ circles: v }) },
-        { t: "note", text: "Rings grow by Φ outward and shrink by φ inward from the center, drawn clockwise." } ] },
-      { id: "tri", name: "Golden triangles", icon: "tri", on: () => S.tri, items: [
-        { t: "switch", label: "Golden triangles and gnomons", get: () => S.tri, set: (v) => set(v ? { tri: true, shape: "frame" } : { tri: false }) },
-        { t: "note", text: goldenOnly } ] },
-      { id: "spiral", name: "Golden spiral", icon: "spiral", on: () => S.spiral, items: [
-        { t: "switch", label: "Golden spiral", get: () => S.spiral, set: (v) => set(v ? { spiral: true, shape: "frame" } : { spiral: false }) },
-        { t: "note", text: goldenOnly } ] },
+      ...figTools,
       T.loupe && Object.assign({ id: "loupe", icon: "loupe" }, T.loupe),
     ].filter(Boolean);
     nStrip = tools.length + 1;
@@ -630,7 +718,8 @@
 
     render();
     return {
-      host, get, set, render, show, hide, snapshot, destroy, refreshTools: refreshUI, toggleStrip,
+      host, get, set, render, show, hide, snapshot, destroy, refreshTools: refreshUI, toggleStrip, field: () => field(frame()),
+      figureTools: () => figTools.map((t) => ({ id: t.id, name: t.name, svg: ICON[t.icon], on: t.on, items: t.items })),
       frame, unitPx: () => unitPx(frame()),
       // what a measuring click may snap to, in the container's px: the frame's corners, edges, golden cut and marks, and the circles
       // which part of the overlay is under a point in client px: "ui" (toolbar or menu), a handle ("move", "one", "nw", "e", …) or null

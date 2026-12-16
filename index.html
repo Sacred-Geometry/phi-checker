@@ -48,9 +48,10 @@
       <button type="button" class="sym" id="b-look" aria-expanded="false" aria-controls="m-look" aria-label="Opacity and marks"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" opacity=".55"/></svg><span class="tip">Opacity and marks</span></button>
       <button type="button" class="sym" id="b-shape" aria-expanded="false" aria-controls="m-shape" aria-label="Frame or strip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="11.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M14.2 6v11.7" stroke="currentColor" stroke-width="1"/></svg><span class="tip">Frame or strip</span></button>
       <span class="sep" aria-hidden="true"></span>
-      <button type="button" class="sym" id="b-circles" aria-pressed="false" aria-label="Golden circles"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="3.8"/></g></svg><span class="tip">Golden circles</span></button>
-      <button type="button" class="sym" id="b-tri" aria-pressed="false" aria-label="Golden triangles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5L18.2 21.5H5.8Z M5.8 21.5L15.8 13.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="tip">Golden triangles</span></button>
-      <button type="button" class="sym" id="b-spiral" aria-pressed="false" aria-label="Golden spiral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19A12 12 0 0 1 14 7A7.4 7.4 0 0 1 21.4 14.4A4.6 4.6 0 0 1 16.8 19A2.8 2.8 0 0 1 14 16.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="tip">Golden spiral</span></button>
+      <button type="button" class="sym" id="b-circles" aria-pressed="false" aria-expanded="false" aria-controls="m-circles" aria-label="Golden circles"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="3.8"/></g></svg><span class="tip">Golden circles</span></button>
+      <button type="button" class="sym" id="b-tri" aria-pressed="false" aria-expanded="false" aria-controls="m-tri" aria-label="Golden triangles and gnomons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5L18.2 21.5H5.8Z M5.8 21.5L15.8 13.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="tip">Golden triangles and gnomons</span></button>
+      <button type="button" class="sym" id="b-spiral" aria-pressed="false" aria-expanded="false" aria-controls="m-spiral" aria-label="Golden spiral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19A12 12 0 0 1 14 7A7.4 7.4 0 0 1 21.4 14.4A4.6 4.6 0 0 1 16.8 19A2.8 2.8 0 0 1 14 16.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="tip">Golden spiral</span></button>
+      <button type="button" class="sym" id="b-pent" aria-pressed="false" aria-expanded="false" aria-controls="m-pent" aria-label="Pentagon and pentagram"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M12 2.5l9 6.5-3.4 10.5H6.4L3 9z"/><path d="M12 2.5l5.6 17H6.4L21 9H3z" opacity=".75"/></g></svg><span class="tip">Pentagon and pentagram</span></button>
       <span class="sep" aria-hidden="true"></span>
       <button type="button" class="sym" id="b-measure" aria-pressed="false" aria-label="Click to measure"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M6.7 16.6L17.3 7.4"/><path d="M5 3v4M3 5h4" stroke-linecap="round"/></g></svg><span class="tip">Click to measure</span></button>
       <button type="button" class="sym" id="b-loupe" aria-pressed="false" aria-expanded="false" aria-controls="m-loupe" aria-label="Magnifier"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6" stroke-linecap="round"/></g></svg><span class="tip">Magnifier</span></button>
@@ -79,7 +80,7 @@
           <button type="button" class="chip" data-shape="h" aria-pressed="false">Horizontal strip</button>
           <button type="button" class="chip" data-shape="v" aria-pressed="false">Vertical strip</button>
         </div>
-        <p>A strip carries its own toolbar at its end: Φ, φ, opacity, measure, circles, triangles, spiral and magnifier as symbols. Hover or focus one for its name, click it for its menu. M also minimizes the frame and brings it back.</p>
+        <p>A strip carries its own toolbar at its end: Φ, φ, opacity, measure, circles, triangles, spiral, pentagon and magnifier as symbols. Hover or focus one for its name, click it for its menu. M also minimizes the frame and brings it back.</p>
       </div>
       <div class="menu" id="m-loupe" hidden>
         <h3>Magnifier</h3>
@@ -91,6 +92,10 @@
         </div>
         <p>+ and − step the magnification while it is on.</p>
       </div>
+      <div class="menu" id="m-circles" hidden></div>
+      <div class="menu" id="m-tri" hidden></div>
+      <div class="menu" id="m-spiral" hidden></div>
+      <div class="menu" id="m-pent" hidden></div>
     </div>
     <div class="stage" id="stage">
       <svg id="scene" role="img" aria-labelledby="scene-t"><title id="scene-t">A temple front under a golden rectangle frame marked φ, 1 and Φ on each edge</title><g id="world"></g></svg>
@@ -186,6 +191,7 @@
 </footer>
 
 <script src="js/phi-core.js"></script>
+<script src="js/golden.js"></script>
 <script src="js/overlay.js"></script>
 <script src="js/measure.js"></script>
 <script src="js/demo.js"></script>
