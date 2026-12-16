@@ -529,14 +529,27 @@ const DESKTOP_CRATES = new Set(['tauri', 'tauri-build', 'tauri-plugin-global-sho
     if (!own.test(inst.releases || '')) bad('data/install.json: releases must be on this repo\'s releases page.');
     for (const [k, v] of Object.entries(inst.stores || {})) if (v !== null && !/^https:\/\//.test(v)) bad(`data/install.json: store "${k}" must be null or an https address.`);
   }
+  // the privacy page (S14): present, linked from the footer and the extension, kept offline, same promises as the manifest
+  const priv = text['privacy.html'] || '';
+  if (!priv) bad('privacy.html is missing.');
+  else {
+    if (!/By Giacomo Aureo/.test(priv)) bad('privacy.html: the footer byline is missing.');
+    for (const w of ['no signup', 'no ads', 'no tracking', 'third-party', 'Nothing you measure is sent anywhere']) if (!new RegExp(w, 'i').test(priv)) bad(`privacy.html: must say "${w}".`);
+    if (!/activeTab/.test(priv) || !/scripting/.test(priv)) bad('privacy.html: must name the extension permissions.');
+  }
+  if (!/href="privacy\.html"/.test(page || '')) bad('index.html: the footer must link to privacy.html.');
+  if (inst && !/\/privacy\.html$/.test(inst.privacy || '')) bad('data/install.json: "privacy" must be the address of privacy.html.');
+  if (!/privacy\.html/.test(text['extension/options.html'] || '')) bad('extension/options.html: must link to the privacy page.');
+  if (!/privacy\.html/.test(await readFile(join(root, 'docs/STORE-LISTING.md'), 'utf8').catch(() => ''))) bad('docs/STORE-LISTING.md must give the privacy page address.');
+  if (!/"privacy\.html"/.test(sw)) bad('sw.js: privacy.html is not in FILES, so it would be missing offline.');
   // the page's install buttons exist, and the release workflow zips the extension
-  for (const id of ['ext-zip', 'ext-stores', 'pwa-install', 'off-state', 'pwa-how', 'pic-file', 'pic-back']) if (!(page || '').includes(`id="${id}"`)) bad(`index.html: #${id} is missing.`);
+  for (const id of ['ext-zip', 'ext-stores', 'pwa-install', 'off-state', 'pwa-how', 'pic-file', 'pic-back', 'update-note', 'update-reload', 'update-later']) if (!(page || '').includes(`id="${id}"`)) bad(`index.html: #${id} is missing.`);
   if (!/pack-extension\.mjs/.test(text['.github/workflows/extension-release.yml'] || '')) bad('.github/workflows/extension-release.yml must run tools/pack-extension.mjs.');
   if (!quiet) console.log('offline: service worker list, web app manifest, install data and extension pages checked');
 }
 
 // ---------- required files ----------
-for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md', 'js/phi-core.js', 'js/golden.js', 'js/overlay.js', 'js/measure.js', 'extension/manifest.json', 'extension/README.md', 'tools/sync-extension.mjs', 'tools/pack-extension.mjs', 'desktop/README.md', 'desktop/src-tauri/tauri.conf.json', '.github/workflows/desktop.yml', '.github/workflows/extension-release.yml', 'sw.js', 'manifest.webmanifest', 'data/install.json', 'js/install.js']) {
+for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md', 'js/phi-core.js', 'js/golden.js', 'js/overlay.js', 'js/measure.js', 'extension/manifest.json', 'extension/README.md', 'tools/sync-extension.mjs', 'tools/pack-extension.mjs', 'desktop/README.md', 'desktop/src-tauri/tauri.conf.json', '.github/workflows/desktop.yml', '.github/workflows/extension-release.yml', 'sw.js', 'manifest.webmanifest', 'data/install.json', 'js/install.js', 'privacy.html', 'docs/STORE-LISTING.md']) {
   try { await stat(join(root, f)); } catch { bad(`${f} is missing.`); }
 }
 

@@ -10,6 +10,18 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
   navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then(() => say("Ready for offline use: this page is kept in your browser, and it opens with no connection."), () => say("Offline use could not start in this browser. The page works online as usual."));
 } else say("Offline use needs a secure address (https) and a browser with service workers. The page works online as usual.");
 
+// ---------- update notice (I58): a new service worker took over, so the open page may be an older copy ----------
+const note = $("update-note");
+if ("serviceWorker" in navigator && note) {
+  let had = !!navigator.serviceWorker.controller; // a first visit has no controller yet: the worker claiming the page is the install, not an update
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (had) note.hidden = false;
+    had = true;
+  });
+  $("update-reload").addEventListener("click", () => location.reload());
+  $("update-later").addEventListener("click", () => { note.hidden = true; });
+}
+
 let deferred = null;
 const ib = $("pwa-install");
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; });

@@ -38,6 +38,8 @@ Browsers keep some pages closed to every extension: settings and built-in pages,
 
 ## Privacy and permissions
 
+The full statement is on the [privacy page](https://sacred-geometry.github.io/phi-checker/privacy.html).
+
 - **Permissions:** `activeTab` (act on the tab you start it on, only after you click or press the shortcut) and `scripting` (put its own scripts there). No host permissions: it can't see any other tab or site.
 - No network requests, no remote code, no analytics. The extension pages' content security policy allows only the extension's own scripts and no connections (`connect-src 'none'`).
 - Options, and the last frame if you ask for it, are kept in the extension's own storage in this browser (IndexedDB). Nothing is synced or sent.
