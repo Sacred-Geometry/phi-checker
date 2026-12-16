@@ -1,5 +1,4 @@
 # Handoff · Phi Checker (Stage 2)
-
 Updated Dec 16, 2026, at the end of S16 (draft PR #18 into `stage2`, waiting for the owner to merge).
 
 ## State
