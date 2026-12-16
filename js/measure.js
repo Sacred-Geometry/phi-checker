@@ -38,10 +38,10 @@
   function snap(p, targets, opts) {
     const o = opts || {}, x = p[0], y = p[1], t = targets || {};
     if (o.off) return { x, y, kind: "free", label: "" };
-    let best = null, bd = o.corner || CORNER;
+    let best = null, bd = o.corner ?? CORNER;
     for (const q0 of t.points || []) { const q = P(q0), d = Math.hypot(q.x - x, q.y - y); if (d < bd) { bd = d; best = { x: q.x, y: q.y, kind: "corner", label: q.label || "" }; } }
     if (best) return best;
-    bd = o.edge || EDGE;
+    bd = o.edge ?? EDGE;
     for (const s0 of t.segs || []) { const s = S(s0), [qx, qy] = nearOnSeg(x, y, s), d = Math.hypot(qx - x, qy - y); if (d < bd) { bd = d; best = { x: qx, y: qy, kind: "edge", label: s.label || "" }; } }
     for (const c0 of t.circles || []) {
       const c = O(c0), dx = x - c.cx, dy = y - c.cy, r = Math.hypot(dx, dy);

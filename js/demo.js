@@ -427,7 +427,7 @@ function loupeAtLocal(p) { const b = scene.getBoundingClientRect(), k = b.width 
 // ---------- zoom note ----------
 function zoomNote() {
   const dpr = window.devicePixelRatio || 1;
-  $("zoom").innerHTML = `This screen now: <b>${dpr.toFixed(2)}</b> device pixels per CSS pixel, so one CSS pixel spans ${dpr.toFixed(2)} of the screen's own. Browser zoom changes this number too; ratios between marks do not change.`;
+  $("zoom").innerHTML = `This window now: <b>${dpr.toFixed(2)}</b> device pixels per CSS pixel. That number is browser zoom times the screen's own pixel density; a page can't read the zoom on its own, so this is the figure the tool sees (1.00 at 100% zoom on a standard screen). Ratios between marks do not change with either; lengths in pixels do.`;
 }
 zoomNote(); window.addEventListener("resize", () => { zoomNote(); render(); });
 
