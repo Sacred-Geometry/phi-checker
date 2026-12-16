@@ -48,6 +48,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem("phiChecker." +
 // ---------- the instrument ----------
 const stage = $("stage"), scene = $("scene"), world = $("world");
 const PAGE_DEF = { zoom: 3, at: "off" };
+const ZOOMS = [2, 3, 5, 8, 10, 13];
 const saved = store.get("state", {});
 const P = { zoom: [2, 3, 5, 8, 10, 13].includes(saved.zoom) ? saved.zoom : PAGE_DEF.zoom, at: saved.at === "on" ? "on" : PAGE_DEF.at };
 let W = 800, H = 494, measuring = false, pts = [], loupeOn = false, hover = null, snaps = [], ov = null;
@@ -131,12 +132,26 @@ function speak() {
   }, 400);
 }
 
+// the strip's own toolbar carries these two page tools as symbols: measuring and the magnifier
+const stripTools = {
+  measure: { name: "Click to measure", on: () => measuring, items: [
+    { t: "switch", label: "Click to measure", get: () => measuring, set: (v) => setMeasure(v) },
+    { t: "acts", when: () => measuring, opts: [["Measure", () => $("m-run").click()], ["Clear", () => $("m-clear").click()]] },
+    { t: "note", text: "Click points on the drawing; each click snaps to a corner nearby. Press Measure for each distance, each ratio and the nearest power of Φ. The results appear below the drawing." } ] },
+  loupe: { name: "Magnifier", on: () => loupeOn, items: [
+    { t: "switch", label: "Magnifier on", get: () => loupeOn, set: (v) => setLoupe(v) },
+    { t: "chips", label: "Magnification", opts: ZOOMS.map((z) => [z, z + "×"]), get: () => P.zoom, set: (z) => { P.zoom = z; syncZoom(); save(); if (hover) moveLoupe(...hover); } },
+    { t: "chips", label: "Where it sits", opts: [["on", "On the cursor"], ["off", "Beside it"]], get: () => P.at, set: (v) => { P.at = v; syncAt(); save(); } },
+    { t: "note", text: "+ and − step the magnification while it is on." } ] },
+};
+
 ov = PhiOverlay.create({
   container: stage,
   state: saved,
   size: () => ({ W, H }),
+  tools: stripTools,
   onRender: (info) => { readout(info); if (loupeOn && hover) moveLoupe(hover[0], hover[1]); },
-  onCommit: (st) => { save(st); speak(); },
+  onCommit: (st) => { save(st); speak(); syncDock(); },
   onHide: () => { speak(); readout(null); const b = $("read").querySelector("button"); if (b) b.focus(); },
   onShow: () => {},
 });
@@ -162,16 +177,25 @@ for (const [b, m] of menus) $(b).addEventListener("click", () => {
 document.addEventListener("click", (e) => { if (!e.target.closest(".menu") && !e.target.closest(".sym")) closeMenus(); });
 
 const S0 = ov.get();
+// the dock and the strip's toolbar drive the same state: whichever changed it, the dock's controls follow
+function syncDock() {
+  const s = ov.get();
+  $("o-more").checked = s.more; $("o-ext").checked = s.ext; $("o-free").checked = s.free; opShow(s.op);
+  for (const [id, k] of [["b-circles", "circles"], ["b-tri", "tri"], ["b-spiral", "spiral"]]) $(id).setAttribute("aria-pressed", String(!!s[k]));
+  syncShape();
+}
 $("o-more").checked = S0.more; $("o-more").addEventListener("change", (e) => ov.set({ more: e.target.checked }));
 $("o-up").addEventListener("click", () => ov.set({ unit: ov.get().unit + 1 }));
 $("o-down").addEventListener("click", () => ov.set({ unit: ov.get().unit - 1 }));
-const opShow = (v) => { $("o-op").value = v; $("o-op-v").textContent = v + "%"; $("o-op").setAttribute("aria-valuetext", v + " percent"); };
+const opBtns = [...document.querySelectorAll("[data-op]")];
+const opShow = (v) => { $("o-op").value = v; $("o-op-v").textContent = v + "%"; $("o-op").setAttribute("aria-valuetext", v + " percent"); opBtns.forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.op === v))); };
 opShow(S0.op); $("o-op").addEventListener("input", (e) => { opShow(+e.target.value); ov.set({ op: +e.target.value }); });
+opBtns.forEach((b) => b.addEventListener("click", () => { opShow(+b.dataset.op); ov.set({ op: +b.dataset.op }); }));
 $("o-ext").checked = S0.ext; $("o-ext").addEventListener("change", (e) => ov.set({ ext: e.target.checked }));
 $("o-free").checked = S0.free; $("o-free").addEventListener("change", (e) => ov.set({ free: e.target.checked }));
 const shapeBtns = [...document.querySelectorAll("[data-shape]")];
 const syncShape = () => { const sh = ov.get().shape; shapeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.shape === sh))); };
-shapeBtns.forEach((b) => b.addEventListener("click", () => { const sh = b.dataset.shape; ov.set(sh === "frame" ? { shape: sh } : { shape: sh, h: 0 }); syncShape(); }));
+shapeBtns.forEach((b) => b.addEventListener("click", () => { ov.set({ shape: b.dataset.shape }); syncShape(); }));
 syncShape();
 const tog = (id, key) => {
   const b = $(id); b.setAttribute("aria-pressed", String(!!S0[key]));
@@ -186,7 +210,7 @@ $("b-reset").addEventListener("click", () => {
 });
 
 // ---------- measure ----------
-function setMeasure(on) { measuring = on; ov.passBody(on); $("b-measure").setAttribute("aria-pressed", String(on)); $("measure").hidden = !on; if (!on) { pts = []; $("m-out").replaceChildren(); } renderScene(); }
+function setMeasure(on) { measuring = on; ov.passBody(on); $("b-measure").setAttribute("aria-pressed", String(on)); $("measure").hidden = !on; if (!on) { pts = []; $("m-out").replaceChildren(); } renderScene(); if (ov) ov.refreshTools(); }
 $("b-measure").addEventListener("click", () => setMeasure(!measuring));
 function addPoint(p) {
   let best = null, bd = 14;
@@ -215,15 +239,14 @@ $("m-run").addEventListener("click", () => {
 });
 
 // ---------- magnifier ----------
-const ZOOMS = [2, 3, 5, 8, 10, 13];
 $("zooms").innerHTML = ZOOMS.map((z) => `<button type="button" class="chip" data-z="${z}" aria-pressed="${z === P.zoom}">${z}×</button>`).join("");
-function syncZoom() { document.querySelectorAll("[data-z]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.z === P.zoom))); $("lz").textContent = P.zoom + "×"; }
+function syncZoom() { document.querySelectorAll("[data-z]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.z === P.zoom))); $("lz").textContent = P.zoom + "×"; if (ov) ov.refreshTools(); }
 document.querySelectorAll("[data-z]").forEach((b) => b.addEventListener("click", () => { P.zoom = +b.dataset.z; syncZoom(); save(); if (hover) moveLoupe(...hover); }));
 const atBtns = [...document.querySelectorAll("[data-at]")];
-function syncAt() { atBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.at === P.at))); }
+function syncAt() { atBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.at === P.at))); if (ov) ov.refreshTools(); }
 atBtns.forEach((b) => b.addEventListener("click", () => { P.at = b.dataset.at; syncAt(); save(); }));
 function stepZoom(d) { const i = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(P.zoom) + d)); P.zoom = ZOOMS[i]; syncZoom(); save(); if (hover) moveLoupe(...hover); }
-function setLoupe(on) { loupeOn = on; $("o-loupe").checked = on; $("b-loupe").setAttribute("aria-pressed", String(on)); if (!on) $("loupe").style.display = "none"; }
+function setLoupe(on) { loupeOn = on; $("o-loupe").checked = on; $("b-loupe").setAttribute("aria-pressed", String(on)); if (!on) $("loupe").style.display = "none"; if (ov) ov.refreshTools(); }
 $("o-loupe").addEventListener("change", (e) => setLoupe(e.target.checked));
 function moveLoupe(x, y) {
   const L = $("loupe"), b = scene.getBoundingClientRect(), k = b.width / W, D = 168, sz = D / k / P.zoom;

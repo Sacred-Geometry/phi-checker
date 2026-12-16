@@ -12,7 +12,7 @@ Mirrors the public steps in the owner's Stage 2 ledger. One Code step is one ses
 - [x] S4 Phi core and the golden-rectangle overlay (Opus · high)
 - [x] S5 Powers-of-φ scale with a sliding 1 (Sonnet · medium)
 - [x] S6 Opacity slider and Extend phi marks (Sonnet · medium)
-- [ ] S7 Minimize to a strip with symbol menus (Sonnet · high)
+- [x] S7 Minimize to a strip with symbol menus (Sonnet · high)
 
 ## Phase 2 · Instruments
 - [ ] S8 Click to measure, with snapping (Opus · high)

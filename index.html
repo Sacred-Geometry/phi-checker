@@ -66,6 +66,7 @@
       <div class="menu" id="m-look" hidden>
         <h3>Opacity and marks</h3>
         <label for="o-op">Opacity of fill and labels</label>
+        <div class="row" role="group" aria-label="Opacity presets"><button type="button" class="chip" data-op="100" aria-pressed="false">Solid</button><button type="button" class="chip" data-op="0" aria-pressed="false">See-through</button></div>
         <label><input type="range" id="o-op" min="0" max="100" value="60" aria-valuetext="60 percent"> <output id="o-op-v" for="o-op">60%</output></label>
         <p class="hint">Lines stay crisp. At 0 the fill is clear and the labels stay faintly visible.</p>
         <label><input type="checkbox" id="o-ext"> Extend phi marks</label>
@@ -78,7 +79,7 @@
           <button type="button" class="chip" data-shape="h" aria-pressed="false">Horizontal strip</button>
           <button type="button" class="chip" data-shape="v" aria-pressed="false">Vertical strip</button>
         </div>
-        <p>In the browser extension, a strip also gathers this toolbar into its own end, as symbols.</p>
+        <p>A strip carries its own toolbar at its end: Φ, φ, opacity, measure, circles, triangles, spiral and magnifier as symbols. Hover or focus one for its name, click it for its menu. M also minimizes the frame and brings it back.</p>
       </div>
       <div class="menu" id="m-loupe" hidden>
         <h3>Magnifier</h3>
