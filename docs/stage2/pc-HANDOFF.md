@@ -1,21 +1,25 @@
 # Handoff · Phi Checker (Stage 2)
 
-Updated Dec 16, 2026, at the end of S14 (a draft PR into `stage2` for the owner to merge).
+Updated Dec 16, 2026, at the end of S16 (draft PR #18 into `stage2`, waiting for the owner to merge).
 
 ## State
-The demo page runs the shared core files in `js/` (APIs in `CONTRIBUTING.md`): frame, powers of φ, opacity, marks, strips with symbol menus, measuring, golden figures, the magnifier and the tolerance note. `extension/` (S12) is the Manifest V3 extension; `desktop/` (S20) is the Tauri overlay app. S13 added the offline web app (`sw.js`, `manifest.webmanifest`, `js/install.js`), pictures and the Install buttons.
+The demo page runs the shared core in `js/`. `extension/` (Manifest V3, version 1.0) and `desktop/` (Tauri, version 1.0.0) run the same core files. The offline web app (`sw.js`, cache `phi-checker-v3`) and the privacy page are in place. The share card `og-image.png` (2400 × 1260, from `tools/og-image.html`) is linked from the page's meta tags and the README.
+`node tools/validate.mjs` passes: no outside requests, phi math recomputed, core copies match `js/`.
 
-## This session (S14)
-- **Privacy page:** `privacy.html` (page shell, kept offline). Linked from the page footer, the extension options page and README, `data/install.json` (`privacy`) and `docs/STORE-LISTING.md`, which holds the text for the store forms (S15).
-- **I58 update notice:** `js/install.js` shows a "newer version is ready" bar with Reload and Later when a new service worker takes over a page that already had one (not on the first install). Checked in real Chromium.
-- **I59 install prompt:** seen in real headed Chromium (under a virtual display): `beforeinstallprompt` fires, the Install button calls `prompt()`, the page loads offline. Accepting the dialog and the installed window were not seen (can't be automated).
-- **Validator:** checks the privacy page, its links, the update-bar ids and that `sw.js` lists `privacy.html`.
-- **Outside audits (milestone):** NVIDIA (nemotron-3-ultra) ran; one note held up and is fixed (the service worker kept every same-origin GET; now only its own folder). OpenRouter's free models were rate-limited or returned nothing on five tries: not run.
+## This session (S16)
+- Versions: extension `1.0`, desktop `1.0.0`. Tag `v1.0` after the merge into `stage2`.
+- I63: the desktop workflow names installers `phi-checker-windows-setup.exe`, `phi-checker-windows.msi`, `phi-checker-macos.dmg`, `phi-checker-linux.AppImage/.deb/.rpm`; the page's buttons use `data/install.json` `desktop`.
+- I65: extension options open IndexedDB without a fixed version; checked on an existing v1 and a v2 database.
+- I68: the desktop tray has a Privacy item (opens the privacy page in the system browser; the app makes no request).
+- Decisions: D8 unsigned desktop builds, explained in README; D9 WebView2 unchanged (download only if missing).
+- Audit: NVIDIA nemotron-3-ultra run. Taken: NUL-safe `find` in the desktop workflow. Dismissed: `r.result` in `onupgradeneeded` (valid; fresh profile tested); releases-page fallback on the desktop buttons (direct links 404 until the first release).
 
 ## Known problems
-- The zip link 404s until the first release is published.
-- Not tried on a real phone, real Safari or Firefox; install dialog not accepted in a real browser.
-- From earlier steps: Windows/macOS/Wayland desktop untested, escape in a frame menu, no real Firefox or trackpad test.
+- I60: the zip and per-system installer links 404 until the owner publishes the draft `v1.0` release.
+- I66: OpenRouter free models rate-limited on every try; re-run before release.
+- I67: install dialog not accepted in a real browser (not automatable).
+- Hub card and sister links on the other pages are in other repositories, not done.
+- Rust tray change not compiled here (rustfmt parses it; the desktop check job compiles it on the PR).
 
 ## Next
-S15 List the extension in the stores (owner, with chat); use `docs/STORE-LISTING.md`. Then S16 Release. Re-run the OpenRouter audit before the release.
+S15 (owner): list the extension in the stores, using `docs/STORE-LISTING.md`. Then merge PR #18 into `stage2`, tag `v1.0`, publish the draft release, and re-run the OpenRouter audit (I66) before S17.
