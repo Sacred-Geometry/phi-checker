@@ -4,7 +4,7 @@
 //   snap(p, targets, opts)     the point to keep for a click at p: a corner, a point on an edge, or p itself (a free click)
 //   boxTargets(rects)          corners and edges of boxes, such as element boxes in the extension
 //   pageTargets(x, y, skip)    the boxes of the elements under a click at (x, y), in client px (the extension's snapping)
-//   results(points, opts)      each length, each pair's ratio and its nearest power of Φ, each corner's angle against the golden angle
+//   results(points, opts)      each length, each pair's ratio and its nearest power of Φ, each corner's angle against the golden angle and against 36°, 72° and 108°
 //   text(results)              the results as plain text, for copying
 //   draw(g, view)              the chain, the snap preview and the golden-angle guides, into an SVG group (classes pm-*)
 (function (root) {
@@ -95,7 +95,7 @@
     }
     for (let i = 1; i + 1 < pts.length; i++) {
       const deg = angleAt(pts[i - 1], pts[i], pts[i + 1]), nm = "∠" + name(i - 1) + name(i) + name(i + 1);
-      out.angles.push(deg === null ? { name: nm, deg: null } : { name: nm, deg, gap: deg - GA.deg, gapPercent: (deg / GA.deg - 1) * 100 });
+      out.angles.push(deg === null ? { name: nm, deg: null } : { name: nm, deg, gap: deg - GA.deg, gapPercent: (deg / GA.deg - 1) * 100, ref: C.nearestAngle(deg) });
     }
     return out;
   }
@@ -107,7 +107,7 @@
     const L = { segs: [], ratios: [], angles: [] }, GA = C.goldenAngle();
     for (const s of res.segs) L.segs.push(s.name + " = " + fix(s.len, 1) + " px" + (s.nearest ? " = " + fix(s.units, 4) + " × the 1 " + near(s.nearest) : ""));
     for (const r of res.ratios) L.ratios.push(r.r === null ? r.small + " has no length, so there is no ratio." : r.big + " ÷ " + r.small + " = " + fix(r.r, 4) + " " + near(r.nearest));
-    for (const a of res.angles) L.angles.push(a.deg === null ? a.name + ": two points coincide, so there is no angle." : a.name + " = " + fix(a.deg, 2) + "°, golden angle " + fix(GA.deg, 2) + "° (" + signed(a.gap, 2) + "°, " + signed(a.gapPercent, 2) + "%)");
+    for (const a of res.angles) L.angles.push(a.deg === null ? a.name + ": two points coincide, so there is no angle." : a.name + " = " + fix(a.deg, 2) + "°, golden angle " + fix(GA.deg, 2) + "° (" + signed(a.gap, 2) + "°, " + signed(a.gapPercent, 2) + "%); nearest of 36°, 72°, 108°: " + a.ref.label + " (" + signed(a.ref.gap, 2) + "°, " + signed(a.ref.gapPercent, 2) + "%)");
     return L;
   }
   function text(res) {
@@ -118,6 +118,7 @@
     if (res.segs.length > 1) out.push("Whole chain = " + fix(res.total, 1) + " px");
     out.push(...L.ratios, ...L.angles);
     out.push("Golden angle = 360°/Φ² = " + C.goldenAngle().text + " = " + fix(C.goldenAngle().deg, 6) + "° (recomputed in floating point).");
+    out.push("The golden triangle's angles are 36°, 72° and 108° (multiples of 180°/5; cos 36° = Φ/2, cos 72° = φ/2, cos 108° = −φ/2).");
     out.push("Lengths are in CSS pixels, which browser zoom and the screen change; ratios and angles do not.");
     return out.join("\n");
   }

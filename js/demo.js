@@ -21,7 +21,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem("phiChecker." +
     [ic('<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" opacity=".55"/>'), "Opacity and extended marks", "See through the frame to what is under it, and run each mark on as a guide line, square to the edge it measures."],
     [ic('<rect x="2" y="10" width="20" height="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9.6 10v4M14.4 10v4" stroke="currentColor"/>'), "Minimize to a strip", "A long, narrow ruler across or down the screen. Labels condense to symbols that name themselves on hover and open a menu on a click."],
     [ic('<g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M6.7 16.6L17.3 7.4"/></g>'), "Click to measure", "Click point after point, snapping to corners and edges (Shift for a free point), then Measure: each length, each ratio, the nearest power of Φ and how far off it is, and each corner's angle against the golden angle. Copy the results as text."],
-    [ic('<g fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="3.8"/></g>'), "Golden circles, triangles, spirals", "Concentric rings growing by Φ outward and shrinking by φ inward, the golden triangle and its gnomon, and the golden spiral, turning clockwise."],
+    [ic('<g fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="3.8"/></g>'), "Golden circles, triangles, spirals", "Concentric rings growing by Φ outward and shrinking by φ inward, the golden triangle and gnomon with their nested cuts, the golden spiral in quarter turns or the true logarithmic one, and the pentagon with its pentagram. Each moves and scales with the frame."],
     [ic('<g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6" stroke-linecap="round"/></g>'), "Magnifier", "A loupe on the cursor or just beside it, from 2× to 13×, stepped with + and −."],
     [ic('<path d="M4 20h16M7 20V9l5-5 5 5v11" fill="none" stroke="currentColor" stroke-width="1.5"/>'), "For design and building", "Check a layout, a logo, a facade or a photograph against the golden scale, at the size you see it."],
   ];
@@ -213,6 +213,25 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- menus ----------
 const menus = [["b-powers", "m-powers"], ["b-look", "m-look"], ["b-shape", "m-shape"], ["b-loupe", "m-loupe"]];
+// the golden figures' menus are built from the overlay's own item lists, so the dock and a strip's toolbar offer the same options
+const figs = ov.figureTools(), figSync = [];
+for (const t of figs) {
+  const m = $("m-" + t.id); m.setAttribute("role", "dialog"); m.setAttribute("aria-label", t.name);
+  const h = document.createElement("h3"); h.textContent = t.name; m.append(h);
+  for (const it of t.items) {
+    let node, sync = null;
+    if (it.t === "switch") {
+      node = document.createElement("label"); const cb = document.createElement("input"); cb.type = "checkbox"; node.append(cb, document.createTextNode(" " + it.label));
+      cb.addEventListener("change", () => it.set(cb.checked)); sync = () => { cb.checked = !!it.get(); };
+    } else if (it.t === "chips") {
+      node = document.createElement("div"); const cap = document.createElement("p"); cap.textContent = it.label; const row = document.createElement("div"); row.className = "row"; row.setAttribute("role", "group"); row.setAttribute("aria-label", it.label);
+      const bs = it.opts.map(([v, text]) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = text; b.addEventListener("click", () => it.set(v)); row.append(b); return [v, b]; });
+      node.append(cap, row); sync = () => { for (const [v, b] of bs) b.setAttribute("aria-pressed", String(v === it.get())); };
+    } else { node = document.createElement("p"); node.textContent = it.text; }
+    m.append(node); if (sync) figSync.push(sync);
+  }
+  menus.push(["b-" + t.id, "m-" + t.id]);
+}
 function closeMenus(except) { for (const [b, m] of menus) if (b !== except) { $(m).hidden = true; $(b).setAttribute("aria-expanded", "false"); } }
 for (const [b, m] of menus) $(b).addEventListener("click", () => {
   const open = $(m).hidden; closeMenus(b); $(m).hidden = !open; $(b).setAttribute("aria-expanded", String(open));
@@ -225,7 +244,8 @@ const S0 = ov.get();
 function syncDock() {
   const s = ov.get();
   $("o-more").checked = s.more; $("o-ext").checked = s.ext; $("o-free").checked = s.free; opShow(s.op);
-  for (const [id, k] of [["b-circles", "circles"], ["b-tri", "tri"], ["b-spiral", "spiral"]]) $(id).setAttribute("aria-pressed", String(!!s[k]));
+  for (const t of figs) $("b-" + t.id).setAttribute("aria-pressed", String(!!t.on()));
+  figSync.forEach((f) => f());
   syncShape();
 }
 $("o-more").checked = S0.more; $("o-more").addEventListener("change", (e) => ov.set({ more: e.target.checked }));
@@ -241,13 +261,8 @@ const shapeBtns = [...document.querySelectorAll("[data-shape]")];
 const syncShape = () => { const sh = ov.get().shape; shapeBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.shape === sh))); };
 shapeBtns.forEach((b) => b.addEventListener("click", () => { ov.set({ shape: b.dataset.shape }); syncShape(); }));
 syncShape();
-const tog = (id, key) => {
-  const b = $(id); b.setAttribute("aria-pressed", String(!!S0[key]));
-  b.addEventListener("click", () => { const on = !ov.get()[key], part = { [key]: on }; if (on) part.shape = "frame"; b.setAttribute("aria-pressed", String(on)); ov.set(part); syncShape(); });
-};
-tog("b-circles", "circles"); tog("b-tri", "tri"); tog("b-spiral", "spiral");
+syncDock();
 $("b-reset").addEventListener("click", () => {
-  ["b-circles", "b-tri", "b-spiral"].forEach((i) => $(i).setAttribute("aria-pressed", "false"));
   $("o-more").checked = false; $("o-ext").checked = false; $("o-free").checked = false; opShow(PhiOverlay.DEFAULTS.op);
   Object.assign(P, PAGE_DEF); syncZoom(); syncAt();
   ov.set(PhiOverlay.DEFAULTS); ov.show(); syncShape();
@@ -296,7 +311,7 @@ function showResults() {
   const add = (t, hit) => { const li = document.createElement("li"); li.textContent = t; if (hit) li.className = "hit"; out.append(li); };
   res.segs.forEach((sg, i) => add(L.segs[i], sg.nearest && Math.abs(sg.nearest.gapPercent) < 1));
   res.ratios.forEach((r, i) => add(L.ratios[i], r.nearest && Math.abs(r.nearest.gapPercent) < 1));
-  res.angles.forEach((a, i) => add(L.angles[i], a.deg !== null && Math.abs(a.gap) < 1));
+  res.angles.forEach((a, i) => add(L.angles[i], a.deg !== null && (Math.abs(a.gap) < 1 || Math.abs(a.ref.gap) < 1)));
   return res;
 }
 $("m-run").addEventListener("click", () => {
