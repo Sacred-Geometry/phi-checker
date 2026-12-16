@@ -1,9 +1,16 @@
 # Handoff · Phi Checker (Stage 2)
-Updated Dec 16, 2026, after the v1.0 release audit (draft PR into `stage2`; S16 was PR #18, merged).
+Updated Dec 16, 2026, after the outside audits by Grok and GPT (draft PR into `main`; the release audit was PR #19, merged).
 
 ## State
-The demo page runs the shared core in `js/`. `extension/` (Manifest V3, version 1.0) and `desktop/` (Tauri, version 1.0.0) run the same core files. The offline web app (`sw.js`, cache `phi-checker-v4`) and the privacy page are in place. The share card `og-image.png` (2400 × 1260, from `tools/og-image.html`) is linked from the page's meta tags and the README.
+The demo page runs the shared core in `js/`. `extension/` (Manifest V3, version 1.0) and `desktop/` (Tauri, version 1.0.0) run the same core files. The offline web app (`sw.js`, cache `phi-checker-v5`) and the privacy page are in place. The share card `og-image.png` (2400 × 1260, from `tools/og-image.html`) is linked from the page's meta tags and the README.
 `node tools/validate.mjs` passes: no outside requests, phi math recomputed, core copies match `js/`.
+
+## Outside audits (Grok, GPT; Dec 16)
+- Fixed: `sw.js` cleared every cache on the shared `sacred-geometry.github.io` origin; now only `phi-checker-*` (validator runs it on a simulated Cache Storage). Light-theme text on gold buttons and pressed chips was 4.06:1; now `#11100e` (4.69:1), checked by the validator.
+- `data/install.json` `released: false`: the download buttons open the release page and the page says v1.0 is being prepared. Set it to `true` right after publishing the release.
+- Wording: signing ("not yet signed with a trusted publisher identity"), precision, "you place it and read it yourself", the measure percent.
+- Dismissed: spiral arcs vs log spiral (already in the spiral menu); "Checking offline use…" (placeholder until the script runs).
+- To the ledger: S22 first-run guide; repo About section (settings writes are blocked from Code).
 
 ## Release audit (after S16)
 - Actions pinned to commit SHAs, `persist-credentials: false`, extension zip job write-scoped; both release workflows take their notes from `docs/release-notes/<tag>.md`; `CHANGELOG.md` added.
@@ -19,7 +26,7 @@ The demo page runs the shared core in `js/`. `extension/` (Manifest V3, version 
 - Audit: NVIDIA nemotron-3-ultra run. Taken: NUL-safe `find` in the desktop workflow. Dismissed: `r.result` in `onupgradeneeded` (valid; fresh profile tested); releases-page fallback on the desktop buttons (direct links 404 until the first release).
 
 ## Known problems
-- I60: the zip and per-system installer links 404 until the owner publishes the draft `v1.0` release.
+- I60: no release yet; the buttons open the release page until `released` is set to `true` (owner, after publishing `v1.0`).
 - I66: OpenRouter free models rate-limited on every try; re-run before release.
 - I67: install dialog not accepted in a real browser (not automatable).
 - Hub card and sister links on the other pages are in other repositories, not done.
