@@ -23,7 +23,7 @@
   const KEEP = 24;                        // px of the frame that always stay inside the container
   const MINMARK = 6;                      // px: the nearest a mark may lie to the start of its edge
   const STRIP = 30;                       // thickness of a strip, px
-  const CELL = 30, CELL_TOUCH = 40;       // a toolbar button, px (larger on a touch screen)
+  const CELL = 30, CELL_TOUCH = 44;       // a toolbar button, px (larger on a touch screen)
   const GAP = 26;                         // between the end of the measured edge and the toolbar, px
   const MARGIN = 6;                       // a strip and its toolbar keep this far inside the container
   const PAD = 34;                         // room for the labels outside a strip's long edges
@@ -245,13 +245,13 @@
           if (coarse()) el("circle", { cx: hx, cy: hy, r: 22, class: "ov-hit", "data-h": "one", "data-ax": ax }, g);   // a finger-sized target (I12)
           const hd = el("circle", { cx: hx, cy: hy, r: 7, class: "ov-one" + (dy ? " v" : ""), "data-h": "one", "data-ax": ax, tabindex: "0", role: "slider",
             "aria-label": "The 1 mark, " + (dy ? "left" : "top") + " edge", "aria-orientation": dy ? "vertical" : "horizontal",
-            "aria-valuemin": UNIT_MIN, "aria-valuemax": UNIT_MAX, "aria-valuenow": S.unit, "aria-valuetext": "1 at " + C.spoken(S.unit) + ", " + u.toFixed(1) + " px. [ and ] or the arrow keys step it." }, g);
+            "aria-valuemin": unitRange(frame())[0], "aria-valuemax": unitRange(frame())[1], "aria-valuenow": S.unit, "aria-valuetext": "1 at " + C.spoken(S.unit) + ", " + u.toFixed(1) + " px. [ and ] or the arrow keys step it." }, g);
           if (refocus === ax) { refocus = null; hd.focus({ preventScroll: true }); }
         }
       }
       if (!reads.length) return;
       // the edge's reader: one tab stop per edge; the arrows step through its marks, showing each one's text and speaking it
-      const eg = el("g", { class: "ov-eg", tabindex: "0", role: "group", "data-edge": id,
+      const eg = el("g", { class: "ov-eg", tabindex: "0", role: "group", "aria-roledescription": "mark reader", "data-edge": id,
         "aria-label": "Marks on the " + name + " edge: " + list.map((m) => m.label).join(", ") + ". Arrow keys step through them and read each." }, g);
       el("line", { x1: x0, y1: y0, x2: x0 + dx * len, y2: y0 + dy * len, class: "ov-egl" }, eg);
       eg.addEventListener("keydown", (e) => {
@@ -271,11 +271,14 @@
       if (!tg) return;
       tg.replaceChildren();
       const d = tipKey && tips[tipKey]; if (!d) return;
-      const wide = d.text.length * 6.6 + 8, o = d.t + 30;
-      let x = d.x + d.nx * o, y = d.y + d.ny * o + 4, a = "middle";
-      if (d.nx) { x = d.x + d.nx * (d.t + 8); a = d.nx < 0 ? "end" : "start"; if (x - (a === "end" ? wide : 0) < 4 || x + (a === "start" ? wide : 0) > W - 4) { x = d.x - d.nx * 10; a = d.nx < 0 ? "start" : "end"; y = d.y + 4; } else y = d.y + 4; }
-      else { if (y < 14 || y > H - 8) y = d.y - d.ny * (d.t + 14) + 4; x = clamp(x, wide / 2 + 4, Math.max(wide / 2 + 4, W - wide / 2 - 4)); }
-      const tx = el("text", { x, y, "text-anchor": a, class: "ov-tip" }, tg); tx.textContent = d.text;
+      const tx = el("text", { x: 0, y: 0, class: "ov-tip" }, tg); tx.textContent = d.text;
+      let wide = d.text.length * 6.6 + 8; try { wide = tx.getBBox().width + 8; } catch (_) { /* not laid out yet: keep the estimate */ }
+      const o = d.t + 30; let x = d.x + d.nx * o, y = d.y + d.ny * o + 4, a = "middle";
+      if (d.nx) {
+        x = d.x + d.nx * (d.t + 8); a = d.nx < 0 ? "end" : "start"; y = d.y + 4;
+        if (x - (a === "end" ? wide : 0) < 4 || x + (a === "start" ? wide : 0) > W - 4) { x = d.x - d.nx * 10; a = d.nx < 0 ? "start" : "end"; }
+      } else { if (y < 14 || y > H - 8) y = d.y - d.ny * (d.t + 14) + 4; x = clamp(x, wide / 2 + 4, Math.max(wide / 2 + 4, W - wide / 2 - 4)); }
+      tx.setAttribute("x", x); tx.setAttribute("y", y); tx.setAttribute("text-anchor", a);
     }
     function say(text) { sr.textContent = ""; sr.textContent = text; }
 
@@ -468,7 +471,7 @@
         const lab = mk("label"), cb = mk("input"); cb.type = "checkbox"; lab.append(cb, document.createTextNode(it.label)); box.append(lab);
         cb.addEventListener("change", () => it.set(cb.checked)); refresh = () => { cb.checked = !!it.get(); };
       } else if (it.t === "range") {
-        const lab = mk("label"), rg = mk("input"), out = mk("output"); rg.type = "range"; rg.min = it.min; rg.max = it.max;
+        const lab = mk("label"), rg = mk("input"), out = mk("output"); out.setAttribute("aria-hidden", "true"); rg.type = "range"; rg.min = it.min; rg.max = it.max;
         lab.append(document.createTextNode(it.label)); box.append(lab); const row = mk("label"); row.append(rg, out); box.append(row);
         rg.setAttribute("aria-label", it.label);
         rg.addEventListener("input", () => it.set(+rg.value));
@@ -592,7 +595,7 @@
       // an open menu follows its tool to the toolbar that is showing now, or closes if there is none
       if (menuOpen) {
         const vis = [railStrip, railFrame].filter((r) => !r.el.hidden), x = vis.map((r) => r.btns.find((y) => y.tool === menuOpen.tool)).find(Boolean);
-        if (!x) closeMenu(false); else { if (x.b !== menuOpen.btn) { menuOpen.btn.setAttribute("aria-expanded", "false"); menuOpen.btn = x.b; x.b.setAttribute("aria-expanded", "true"); } placeMenu(); }
+        if (!x) { const had = menus[menuOpen.tool.id].el.contains(shadow.activeElement); closeMenu(false); if (had) (vis.length ? vis[0].btns[0].b : g).focus({ preventScroll: true }); } else { if (x.b !== menuOpen.btn) { menuOpen.btn.setAttribute("aria-expanded", "false"); menuOpen.btn = x.b; x.b.setAttribute("aria-expanded", "true"); } placeMenu(); }
       }
       refreshUI();
     }
