@@ -1,6 +1,6 @@
 # Handoff · Phi Checker (Stage 2)
 
-Updated Dec 16, 2026, at the end of S10 (draft PR into `stage2`; S9's [PR #10](https://github.com/Sacred-Geometry/phi-checker/pull/10) is merged there).
+Updated Dec 16, 2026, at the end of S10 ([PR #11](https://github.com/Sacred-Geometry/phi-checker/pull/11), a draft into `stage2` that the owner still has to merge; S9's [PR #10](https://github.com/Sacred-Geometry/phi-checker/pull/10) is merged there).
 
 ## State
 The demo page loads `js/phi-core.js`, `js/golden.js`, `js/overlay.js`, `js/measure.js`, `js/magnifier.js`, `js/reach.js` and `js/demo.js`. The APIs and the state keys are in `CONTRIBUTING.md`.
