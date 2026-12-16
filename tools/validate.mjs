@@ -186,6 +186,27 @@ for (const [f, src] of Object.entries(text)) {
       if (!close(GA.partner.deg, 180 * (Math.sqrt(5) - 1)) || !close(GA.deg + GA.partner.deg, 360) || !close(GA.partner.deg / GA.deg, PHI)) bad('js/phi-core.js: the golden angle\'s partner must be 180(√5 − 1)°, with the two making 360° in the ratio Φ.');
       if (!close(GA.rad, GA.deg * Math.PI / 180) || !close(GA.partner.rad, GA.partner.deg * Math.PI / 180)) bad('js/phi-core.js: the golden angle in radians disagrees with its degrees.');
       if (GA.text !== '180(3 − √5)°' || GA.partner.text !== '180(√5 − 1)°') bad('js/phi-core.js: the golden angle\'s exact text should be 180(3 − √5)° and 180(√5 − 1)°.');
+      // the decimals written out once, apart from the code: 137.50776405003785° and 222.49223594996215°
+      if (!close(GA.deg, 137.50776405003785) || !close(GA.partner.deg, 222.49223594996215)) bad('js/phi-core.js: the golden angle should read 137.5077640500…° and its partner 222.4922359499…°.');
+      // an angle against the golden angle (read one way round) and its partner (the other way round): gaps in degrees and percent
+      const ag = typeof P.againstGolden === 'function' ? P.againstGolden : null;
+      if (!ag) bad('js/phi-core.js: againstGolden() is missing.');
+      else {
+        const z = ag(GA.deg), q = ag(90), e = 90 - 137.50776405003785;
+        if (!z || !close(z.golden.gap, 0) || !close(z.partner.gap, 0) || !close(z.golden.gapPercent, 0) || !close(z.partner.turn, GA.partner.deg)) bad('js/phi-core.js: againstGolden(137.5077…°) should be no gap from the golden angle and no gap from its partner the other way round.');
+        if (!q || !close(q.golden.gap, e) || !close(q.golden.gapPercent, e / 137.50776405003785 * 100) || !close(q.partner.turn, 270) || !close(q.partner.gap, 270 - 222.49223594996215) || !close(q.partner.gapPercent, (270 / 222.49223594996215 - 1) * 100)) bad('js/phi-core.js: againstGolden(90°) gives the wrong gaps.');
+        if (ag(-1) !== null || ag(181) !== null || ag(NaN) !== null) bad('js/phi-core.js: againstGolden() should refuse an angle outside 0° to 180°.');
+      }
+      // the turn between two arms: clockwise on a screen (y downward), the angle between them the smaller way round
+      const tb = typeof P.turnBetween === 'function' ? P.turnBetween : null;
+      if (!tb) bad('js/phi-core.js: turnBetween() is missing.');
+      else {
+        const a = tb([1, 0], [0, 1]), b = tb([1, 0], [0, -1]), c = tb([2, 0], [3 * Math.cos(GA.rad), 3 * Math.sin(GA.rad)]);
+        if (!a || !close(a.cw, 90) || !close(a.ccw, 270) || !close(a.theta, 90)) bad('js/phi-core.js: turnBetween() should read right then down as 90° clockwise.');
+        if (!b || !close(b.cw, 270) || !close(b.theta, 90)) bad('js/phi-core.js: turnBetween() should read right then up as 270° clockwise and 90° between the arms.');
+        if (!c || !close(c.cw, GA.deg) || !close(c.theta, GA.deg) || !close(c.ccw, GA.partner.deg)) bad('js/phi-core.js: turnBetween() should read a golden turn clockwise as 137.5077…° and 222.4922…° the other way.');
+        if (tb([0, 0], [1, 0]) !== null) bad('js/phi-core.js: turnBetween() should refuse an arm with no length.');
+      }
     }
     // js/measure.js: snapping and the results of a chain laid out exactly golden
     const mctx = vm.createContext({ PhiCore: P });
@@ -208,6 +229,21 @@ for (const [f, src] of Object.entries(text)) {
       if (!r.angles[0] || Math.abs(r.angles[0].gap) > 1e-9) bad(`js/measure.js: the angle at B should be the golden angle, got ${r.angles[0] && r.angles[0].deg}°.`);
       const tx = M.text(r);
       if (!/BC ÷ AB = 1\.6180 = Φ/.test(tx) || !/∠ABC = 137\.51°/.test(tx) || !/nearest of 36°, 72°, 108°: 108°/.test(tx)) bad('js/measure.js: text() does not read the golden chain back.');
+      // the angle tool: a vertex and two arms laid exactly golden (arm B turned 137.5077…° clockwise from arm A), with the 1 at 100 px
+      if (typeof M.armsResult !== 'function' || typeof M.armsLines !== 'function' || typeof M.armsText !== 'function' || typeof M.drawArms !== 'function') bad('js/measure.js: armsResult(), armsLines(), armsText() and drawArms() are missing.');
+      else {
+        const V = { x: 50, y: 50 }, A = { x: 150, y: 50 }, B = { x: 50 + 100 * PHI * Math.cos(GA.rad), y: 50 + 100 * PHI * Math.sin(GA.rad) };
+        const ar = M.armsResult(V, A, B, { unit: 100 });
+        if (!close(ar.theta, GA.deg, 1e-9) || !close(ar.cw, GA.deg, 1e-9) || !close(ar.ccw, GA.partner.deg, 1e-9)) bad(`js/measure.js: armsResult() should read the golden angle clockwise from arm VA to arm VB, got ${ar.theta}°.`);
+        if (!ar.vs || Math.abs(ar.vs.golden.gap) > 1e-9 || Math.abs(ar.vs.partner.gap) > 1e-9 || Math.abs(ar.vs.golden.gapPercent) > 1e-9) bad('js/measure.js: armsResult() should find no gap from the golden angle or its partner.');
+        if (!ar.ratio || ar.ratio.nearest.n !== 1 || Math.abs(ar.ratio.nearest.gap) > 1e-9 || ar.arms[0].nearest.n !== 0) bad('js/measure.js: armsResult() should read the arms as 1 and Φ.');
+        const off = M.armsResult(V, A, { x: 50, y: 150 }), want = 90 - GA.deg;
+        if (!close(off.vs.golden.gap, want, 1e-9) || !close(off.vs.golden.gapPercent, want / GA.deg * 100, 1e-9) || !close(off.vs.partner.turn, 270, 1e-9)) bad('js/measure.js: armsResult() gets a right angle wrong against the golden angle.');
+        const lines = M.armsLines(ar).join('\n'), at = M.armsText(ar);
+        if (!/∠AVB = 137\.51°/.test(lines) || !/golden angle 137\.51°/.test(lines) || !/partner 222\.49°/.test(lines) || !/off by [+−]0\.00°/.test(lines)) bad('js/measure.js: armsLines() does not read the golden angle back.');
+        if (!/Phi Checker · angle/.test(at) || !/360°\/Φ² = 180\(3 − √5\)° = 137\.507764°/.test(at)) bad('js/measure.js: armsText() does not name the golden angle and its exact form.');
+        if (M.armsResult(V, V, B).theta !== null) bad('js/measure.js: armsResult() should give no angle when an arm has no length.');
+      }
       if (!quiet) console.log(`golden angle: ${GA.deg.toFixed(10)}° = 180(3 − √5)° checked to 1e-12; measuring checked on a golden chain`);
     }
   }

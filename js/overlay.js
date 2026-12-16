@@ -20,10 +20,10 @@
   const NS = "http://www.w3.org/2000/svg";
 
   const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 60, ext: false, more: false, free: false,
-    circles: false, rout: 3, rin: 4, tri: false, tkind: "tri", tdepth: 6, spiral: false, skind: "arcs", mirror: false, pent: false, pkind: "both", pdepth: 2, glab: true });
+    circles: false, rout: 3, rin: 4, tri: false, tkind: "tri", tdepth: 6, spiral: false, skind: "arcs", mirror: false, pent: false, pkind: "both", pdepth: 2, gangle: false, grot: 0, gat: "center", gkind: "both", gmirror: false, glab: true });
   // the values a state key may take, besides its type
-  const ENUM = { shape: ["frame", "h", "v"], tkind: ["tri", "gnomon"], skind: ["arcs", "log", "both"], pkind: ["both", "pentagon", "star"] };
-  const RANGE = { rout: [0, 5], rin: [0, 6], tdepth: [1, 8], pdepth: [1, 4] };
+  const ENUM = { shape: ["frame", "h", "v"], tkind: ["tri", "gnomon"], skind: ["arcs", "log", "both"], pkind: ["both", "pentagon", "star"], gat: ["center", "nw", "ne", "se", "sw"], gkind: ["golden", "both"] };
+  const RANGE = { rout: [0, 5], rin: [0, 6], tdepth: [1, 8], pdepth: [1, 4], grot: [0, 359] };
   const UNIT_MIN = -6, UNIT_MAX = 6;     // where the 1 mark may sit, as a power of Φ
   const KEEP = 24;                        // px of the frame that always stay inside the container
   const MINMARK = 6;                      // px: the nearest a mark may lie to the start of its edge
@@ -81,6 +81,15 @@
 .ov-gl{font:italic 600 11px var(--pc-serif);fill:var(--pc-ink);paint-order:stroke;stroke:var(--pc-surface);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
 .ov-gl.t{fill:var(--pc-teal)}
 .ov-gl.v{fill:var(--pc-violet)}
+.ov-gl.g{fill:var(--pc-gold2)}
+.ov-ga{fill:none;stroke:var(--pc-gold2);stroke-width:1.4}
+.ov-ga.p{stroke:var(--pc-violet);stroke-dasharray:5 3}
+.ov-gah{fill:var(--pc-gold2);stroke:none}
+.ov-gah.p{fill:var(--pc-violet)}
+.ov-garm{fill:var(--pc-gold2);stroke:var(--pc-surface);stroke-width:1.5;cursor:grab;pointer-events:all;touch-action:none}
+.ov-garm:focus{outline:none}
+.ov:not(.dragging) .ov-garm:focus-visible{stroke:var(--pc-focus);stroke-width:3}
+.dragging .ov-garm{cursor:grabbing}
 .ov-sq{fill:none;stroke:var(--pc-gold);stroke-width:.6;opacity:.7}
 .ov-tickhit{stroke:transparent;stroke-width:12;pointer-events:stroke}
 .pass .ov-tickhit{pointer-events:none}
@@ -149,7 +158,7 @@
     let targets = { points: [], segs: [], circles: [] };   // what a measuring click may snap to: the frame's corners, edges and marks
     const coarse = () => !!(root.matchMedia && root.matchMedia("(pointer:coarse)").matches);
     const cell = () => (coarse() ? CELL_TOUCH : CELL);
-    let tipKey = null, tips = {}, tg = null, menuOpen = null, nStrip = 0;
+    let tipKey = null, tips = {}, tg = null, menuOpen = null, nStrip = 0, gaHandle = null;
     const edgeAt = {};                      // the mark each edge's keyboard reader stands on, kept across drawings
 
     const host = document.createElement("div");
@@ -225,7 +234,7 @@
     // Draws the figures that are on and notes their snap targets; returns the labels, to be drawn above the frame.
     function figures(f) {
       const L = [], fd = field(f), own = S.shape === "frame" && G.isGolden(f) && fd.w === f.w && fd.h === f.h;
-      const any = S.circles || S.tri || S.spiral || S.pent, tp = (x, y, label) => targets.points.push({ x, y, label }), ts = (a, b, label) => targets.segs.push({ x1: a[0], y1: a[1], x2: b[0], y2: b[1], label });
+      const any = S.circles || S.tri || S.spiral || S.pent || S.gangle, tp = (x, y, label) => targets.points.push({ x, y, label }), ts = (a, b, label) => targets.segs.push({ x1: a[0], y1: a[1], x2: b[0], y2: b[1], label });
       const line = (a, b, cls) => el("line", { x1: n2(a[0]), y1: n2(a[1]), x2: n2(b[0]), y2: n2(b[1]), class: cls }, g);
       const poly = (pts, cls) => el("path", { d: "M" + pts.map((p) => n2(p[0]) + " " + n2(p[1])).join("L") + "Z", class: cls }, g);
       if (any && !own) {
@@ -287,7 +296,42 @@
           }
         }
       }
+      gaHandle = null;
+      if (S.gangle) goldenAngle(fd, L, tp, ts);
       return L;
+    }
+
+    // The golden angle laid on the field: a vertex at the field's center or a corner, arm 1 turned grot° clockwise from straight up, arm 2 turned
+    // 360°/Φ² = 137.51° clockwise from it (counterclockwise in the mirror view), a clockwise arc between them and, for "both", the partner arc
+    // 360°/Φ = 222.49° running on to arm 1 again. It lies on the field, so it moves, resizes and (when the frame is freed) follows with the frame.
+    function goldenAngle(fd, L, tp, ts) {
+      const GA = C.goldenAngle(), mir = S.gmirror ? -1 : 1, centered = S.gat === "center";
+      const vx = centered ? fd.x + fd.w / 2 : S.gat === "nw" || S.gat === "sw" ? fd.x : fd.x + fd.w, vy = centered ? fd.y + fd.h / 2 : S.gat === "nw" || S.gat === "ne" ? fd.y : fd.y + fd.h;
+      const len = Math.min(fd.w, fd.h) * (centered ? 0.5 : 1), t0 = (S.grot - 90) * Math.PI / 180, t1 = t0 + mir * GA.rad;
+      const at = (t, k) => [vx + Math.cos(t) * k, vy + Math.sin(t) * k], sweep = mir > 0 ? 1 : 0;
+      const e0 = at(t0, len), e1 = at(t1, len);
+      el("line", { x1: n2(vx), y1: n2(vy), x2: n2(e0[0]), y2: n2(e0[1]), class: "ov-ga" }, g);
+      el("line", { x1: n2(vx), y1: n2(vy), x2: n2(e1[0]), y2: n2(e1[1]), class: "ov-ga" }, g);
+      // an arc from direction ta turning by da radians (clockwise when sign is 1), with a small arrowhead at its end
+      const arc = (ta, da, sign, r, cls) => {
+        const a = at(ta, r), b = at(ta + sign * da, r);
+        el("path", { d: `M${n2(a[0])} ${n2(a[1])}A${n2(r)} ${n2(r)} 0 ${da > Math.PI ? 1 : 0} ${sign > 0 ? 1 : 0} ${n2(b[0])} ${n2(b[1])}`, class: "ov-ga" + cls }, g);
+        const tan = ta + sign * da + sign * Math.PI / 2, hs = 6, bx = b[0], by = b[1];
+        const p1 = [bx - Math.cos(tan) * hs + Math.cos(tan + Math.PI / 2) * hs * 0.45, by - Math.sin(tan) * hs + Math.sin(tan + Math.PI / 2) * hs * 0.45];
+        const p2 = [bx - Math.cos(tan) * hs - Math.cos(tan + Math.PI / 2) * hs * 0.45, by - Math.sin(tan) * hs - Math.sin(tan + Math.PI / 2) * hs * 0.45];
+        el("path", { d: `M${n2(bx)} ${n2(by)}L${n2(p1[0])} ${n2(p1[1])}L${n2(p2[0])} ${n2(p2[1])}Z`, class: "ov-gah" + cls }, g);
+      };
+      const r1 = len * 0.5, r2 = len * 0.34;
+      arc(t0, GA.rad, mir, r1, "");
+      if (S.gkind === "both") arc(t1, GA.partner.rad, mir, r2, " p");
+      if (S.glab) {
+        const lab = (tm, r, txt, c) => { const q = at(tm, r); L.push({ x: q[0], y: q[1] + 4, t: txt, c }); };
+        if (r1 > 26) lab(t0 + mir * GA.rad / 2, r1 + 15, GA.deg.toFixed(2) + "° = 360°/Φ²", "g");
+        if (S.gkind === "both" && r2 > 20) lab(t1 + mir * GA.partner.rad / 2, r2 - 12, GA.partner.deg.toFixed(2) + "° = 360°/Φ", "v");
+      }
+      tp(vx, vy, "vertex of the golden angle"); tp(e0[0], e0[1], "end of arm 1, golden angle"); tp(e1[0], e1[1], "end of arm 2, golden angle");
+      ts([vx, vy], e0, "arm 1 of the golden angle"); ts([vx, vy], e1, "arm 2 of the golden angle");
+      gaHandle = { x: e0[0], y: e0[1], vx, vy };
     }
 
     // marks along a side: from (x0, y0) in direction (dx, dy), edge length len, outward normal (nx, ny); id and name say which edge
@@ -405,6 +449,12 @@
       const cs = S.shape === "frame" ? [[f.x, f.y, "nw"], [f.x + f.w, f.y, "ne"], [f.x + f.w, f.y + f.h, "se"], [f.x, f.y + f.h, "sw"]] : S.shape === "h" ? [[f.x + f.w, f.y + f.h / 2, "e"]] : [[f.x + f.w / 2, f.y, "n"]];
       for (const [hx, hy, k] of cs) if (coarse()) el("rect", { x: hx - 22, y: hy - 22, width: 44, height: 44, class: "ov-hit", "data-h": k, style: "cursor:pointer" }, g);
       for (const [hx, hy, k] of cs) el("rect", { x: hx - 6, y: hy - 6, width: 12, height: 12, rx: 2, class: "ov-h", "data-h": k, style: "cursor:" + (k === "e" ? "ew" : k === "n" ? "ns" : k === "nw" || k === "se" ? "nwse" : "nesw") + "-resize" }, g);
+      if (gaHandle) {
+        if (coarse()) el("circle", { cx: n2(gaHandle.x), cy: n2(gaHandle.y), r: 22, class: "ov-hit", "data-h": "garm" }, g);
+        el("circle", { cx: n2(gaHandle.x), cy: n2(gaHandle.y), r: 6.5, class: "ov-garm", "data-h": "garm", tabindex: "0", role: "slider", "aria-label": "Turn the golden angle",
+          "aria-valuemin": 0, "aria-valuemax": 359, "aria-valuenow": S.grot, "aria-valuetext": "Arm 1 turned " + S.grot + " degrees clockwise from straight up. The arrow keys turn it by 1 degree, Shift by 10, Home resets it." }, g);
+        if (refocus === "garm") { refocus = null; const hd = g.querySelector(".ov-garm[tabindex]"); if (hd) hd.focus({ preventScroll: true }); }
+      }
       if (drag && drag.h === "one" && ghost) { const gx = drag.ax === "x" ? ghost[0] : f.x, gy = drag.ax === "x" ? f.y : ghost[1]; el("circle", { cx: gx, cy: gy, r: 11, class: "ov-ghost" }, g); }
       tg = el("g", { class: "ov-tipg" }, g); if (tipKey && !tips[tipKey]) tipKey = null; showTip();
       if (keep && !g.contains(shadow.activeElement)) { const back = g.querySelector(keep); (back || g).focus({ preventScroll: true }); }
@@ -425,13 +475,19 @@
       if (!h || e.button > 0) return;
       e.preventDefault(); e.stopPropagation();
       try { svg.setPointerCapture(e.pointerId); } catch (_) { /* capture is a nicety */ }
-      drag = { h, ax: e.target.getAttribute("data-ax"), p: toLocal(e), f: frame(), id: e.pointerId };
+      drag = { h, ax: e.target.getAttribute("data-ax"), p: toLocal(e), f: frame(), id: e.pointerId, ga: gaHandle };
       g.focus({ preventScroll: true });
     });
     svg.addEventListener("pointermove", (e) => {
       if (!drag || e.pointerId !== drag.id) return;
       const p = toLocal(e), dx = p[0] - drag.p[0], dy = p[1] - drag.p[1], f = drag.f, free = S.free || e.shiftKey;
-      if (drag.h === "move") { S.x = (f.x + dx) / W; S.y = (f.y + dy) / H; keepIn(); }
+      if (drag.h === "garm") {
+        // turn arm 1 to point at the pointer: degrees clockwise from straight up, whole degrees (Shift: whole 5s)
+        if (drag.ga && Math.hypot(p[0] - drag.ga.vx, p[1] - drag.ga.vy) > 3) {
+          let a = Math.atan2(p[1] - drag.ga.vy, p[0] - drag.ga.vx) * 180 / Math.PI + 90; a = ((a % 360) + 360) % 360;
+          S.grot = Math.round(e.shiftKey ? Math.round(a / 5) * 5 : a) % 360;
+        }
+      } else if (drag.h === "move") { S.x = (f.x + dx) / W; S.y = (f.y + dy) / H; keepIn(); }
       else if (drag.h === "one") {
         const t = drag.ax === "x" ? p[0] - f.x : f.y + f.h - p[1];
         ghost = p;
@@ -466,6 +522,12 @@
         S.unit = k === "Home" ? rg[0] : k === "End" ? rg[1] : clamp(S.unit + (up ? 1 : down ? -1 : 0), rg[0], rg[1]);
         e.preventDefault(); e.stopPropagation(); refocus = ax; render(); commit(); return;
       }
+      if (e.target && e.target.getAttribute && e.target.getAttribute("data-h") === "garm" && (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown" || k === "Home")) {
+        // on the golden angle's turning handle the arrows turn it: right and up clockwise, left and down counterclockwise
+        const d = k === "ArrowRight" || k === "ArrowUp" ? 1 : -1;
+        S.grot = k === "Home" ? 0 : (((S.grot + d * st) % 360) + 360) % 360;
+        e.preventDefault(); e.stopPropagation(); refocus = "garm"; render(); commit(); return;
+      }
       if (onOne && (k === "[" || k === "]")) refocus = e.target.getAttribute("data-ax");
       if (k === "ArrowLeft") S.x -= st / W; else if (k === "ArrowRight") S.x += st / W;
       else if (k === "ArrowUp") S.y -= st / H; else if (k === "ArrowDown") S.y += st / H;
@@ -490,6 +552,7 @@
       tri: '<path d="M12 2.5L18.2 21.5H5.8Z M5.8 21.5L15.8 13.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
       pent: '<g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M12 2.5l9 6.5-3.4 10.5H6.4L3 9z"/><path d="M12 2.5l5.6 17H6.4L21 9H3z" opacity=".75"/></g>',
       spiral: '<path d="M2 19A12 12 0 0 1 14 7A7.4 7.4 0 0 1 21.4 14.4A4.6 4.6 0 0 1 16.8 19A2.8 2.8 0 0 1 14 16.2" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+      gangle: '<g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M12 3v9l-6.6 6.4"/><path d="M12 7.2a4.8 4.8 0 1 1-3.2 8.4"/></g>',
       loupe: '<g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6" stroke-linecap="round"/></g>',
       min: '<rect x="1.5" y="8" width="21" height="8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 8v8M15.5 8v8" stroke="currentColor"/>',
       restore: '<rect x="2.5" y="6" width="19" height="11.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M14.2 6v11.7" stroke="currentColor"/>',
@@ -508,6 +571,14 @@
     const chipsOf = (label, key, vals) => ({ t: "chips", label, opts: vals.map((v) => (Array.isArray(v) ? v : [v, String(v)])), get: () => S[key], set: (v) => set({ [key]: v }) });
     const labelsItem = { t: "switch", label: "Label angles and ratios", get: () => S.glab, set: (v) => set({ glab: v }) };
     const figTools = [
+      { id: "gangle", name: "Golden angle", icon: "gangle", on: () => S.gangle, items: [
+        { t: "switch", label: "Golden angle", get: () => S.gangle, set: (v) => set({ gangle: v }) },
+        { t: "range", label: "Turn (degrees clockwise from straight up)", min: 0, max: 359, get: () => S.grot, set: (v) => set({ grot: v }), text: (v) => v + "°" },
+        chipsOf("Vertex at the golden field's", "gat", [["center", "Center"], ["nw", "Top left"], ["ne", "Top right"], ["se", "Bottom right"], ["sw", "Bottom left"]]),
+        chipsOf("Show", "gkind", [["golden", "Golden angle only"], ["both", "With its partner"]]),
+        { t: "switch", label: "Mirror (turns counterclockwise)", get: () => S.gmirror, set: (v) => set({ gmirror: v }) },
+        labelsItem,
+        { t: "note", text: "Two arms 360°/Φ² = 180(3 − √5)° = 137.5077…° apart, with a clockwise arc; its partner, 360°/Φ = 222.4922…°, runs on to the first arm. Drag the dot at the end of arm 1, or focus it and use the arrow keys, to turn the figure. It moves with the frame. Values are recomputed in floating point." } ] },
       { id: "circles", name: "Golden circles", icon: "circles", on: () => S.circles, items: [
         { t: "switch", label: "Golden circles", get: () => S.circles, set: (v) => set({ circles: v }) },
         chipsOf("Rings outward, each Φ times the last", "rout", [0, 1, 2, 3, 4, 5]),

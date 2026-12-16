@@ -20,7 +20,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem("phiChecker." +
     ["Φ", "Powers of φ", "Slide the 1 along an edge and the labels step up or down the scale: φ², φ, 1, Φ, Φ², Φ³ and on."],
     [ic('<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" opacity=".55"/>'), "Opacity and extended marks", "See through the frame to what is under it, and run each mark on as a guide line, square to the edge it measures."],
     [ic('<rect x="2" y="10" width="20" height="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9.6 10v4M14.4 10v4" stroke="currentColor"/>'), "Minimize to a strip", "A long, narrow ruler across or down the screen. Labels condense to symbols that name themselves on hover and open a menu on a click."],
-    [ic('<g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M6.7 16.6L17.3 7.4"/></g>'), "Click to measure", "Click point after point, snapping to corners and edges (Shift for a free point), then Measure: each length, each ratio, the nearest power of Φ and how far off it is, and each corner's angle against the golden angle. Copy the results as text."],
+    [ic('<g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M6.7 16.6L17.3 7.4"/></g>'), "Click to measure", "Click point after point, snapping to corners and edges (Shift for a free point), then Measure: each length, each ratio, the nearest power of Φ and how far off it is, and each corner's angle against the golden angle. Switch to Angle to set a vertex and two arms and read the angle between them against 137.51° and its partner 222.49°, in degrees and percent. Copy the results as text."],
     [ic('<g fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="3.8"/></g>'), "Golden circles, triangles, spirals", "Concentric rings growing by Φ outward and shrinking by φ inward, the golden triangle and gnomon with their nested cuts, the golden spiral in quarter turns or the true logarithmic one, and the pentagon with its pentagram. Each moves and scales with the frame."],
     [ic('<g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6" stroke-linecap="round"/></g>'), "Magnifier", "A loupe on the cursor or just beside it, from 2× to 13×, stepped with + and −."],
     [ic('<path d="M4 20h16M7 20V9l5-5 5 5v11" fill="none" stroke="currentColor" stroke-width="1.5"/>'), "For design and building", "Check a layout, a logo, a facade or a photograph against the golden scale, at the size you see it."],
@@ -47,13 +47,13 @@ const store = { get(k, d) { try { const v = localStorage.getItem("phiChecker." +
 
 // ---------- the instrument ----------
 const stage = $("stage"), scene = $("scene"), world = $("world");
-const PAGE_DEF = { zoom: 3, at: "off", guides: true };
+const PAGE_DEF = { zoom: 3, at: "off", guides: true, refs: false, mode: "points" };
 const ZOOMS = [2, 3, 5, 8, 10, 13];
 const saved = store.get("state", {});
-const P = { zoom: [2, 3, 5, 8, 10, 13].includes(saved.zoom) ? saved.zoom : PAGE_DEF.zoom, at: saved.at === "on" ? "on" : PAGE_DEF.at, guides: typeof saved.guides === "boolean" ? saved.guides : PAGE_DEF.guides };
+const P = { zoom: [2, 3, 5, 8, 10, 13].includes(saved.zoom) ? saved.zoom : PAGE_DEF.zoom, at: saved.at === "on" ? "on" : PAGE_DEF.at, guides: typeof saved.guides === "boolean" ? saved.guides : PAGE_DEF.guides, refs: saved.refs === true, mode: saved.mode === "angle" ? "angle" : "points" };
 let W = 800, H = 494, measuring = false, lp = null, hover = null, ov = null, mg = null;
 // measuring: the chain of kept points { x, y, kind, label }, what the next click would keep (mh), and what a click may snap to (cand)
-let pts = [], mh = null, cand = { points: [], segs: [], circles: [] }, kc = null, shown = false;
+let dragI = -1, pts = [], mh = null, cand = { points: [], segs: [], circles: [] }, kc = null, shown = false;
 
 function el(tag, a, parent) { const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (parent) parent.appendChild(n); return n; }
 const save = () => { if (ov) store.set("state", Object.assign(ov.get(), P)); };
@@ -110,7 +110,8 @@ function drawMeasure() {
   if (!measuring) { mg.replaceChildren(); return; }
   // faint rings on the drawing's corners near the pointer, as a hint of where clicks snap
   const near = mh ? cand.points.filter((q) => Math.hypot(q.x - mh.x, q.y - mh.y) < 70) : [];
-  M.draw(mg, { points: pts, hover: mh, guides: P.guides, marks: near, w: W });
+  if (P.mode === "angle") M.drawArms(mg, { v: pts[0], a: pts[1], b: pts[2], hover: dragI >= 0 ? null : mh, next: pts.length >= 3 ? "V · new angle" : "", guides: P.guides, refs: P.refs, marks: near, w: W });
+  else M.draw(mg, { points: pts, hover: mh, guides: P.guides, refs: P.refs, marks: near, w: W });
 }
 function render() { renderScene(); if (ov) ov.render(); }
 
@@ -153,8 +154,10 @@ const stripTools = {
   measure: { name: "Click to measure", on: () => measuring, items: [
     { t: "switch", label: "Click to measure", get: () => measuring, set: (v) => setMeasure(v) },
     { t: "acts", when: () => measuring, opts: [["Measure", () => $("m-run").click()], ["Undo", () => $("m-undo").click(), "Undo the last point"], ["Clear", () => $("m-clear").click()], ["Copy", () => $("m-copy").click(), "Copy the results as text"]] },
-    { t: "switch", label: "Golden angle at each corner", get: () => P.guides, set: (v) => setGuides(v) },
-    { t: "note", text: "Click point after point on the drawing. Clicks snap to corners and edges of the drawing and of the frame; hold Shift for a free point. Measure gives each length, each ratio, the nearest power of Φ and each corner's angle against the golden angle, below the drawing." } ] },
+    { t: "chips", label: "What to measure", opts: [["points", "Points"], ["angle", "Angle"]], get: () => P.mode, set: (v) => setMode(v) },
+    { t: "switch", label: "Golden angle guide", get: () => P.guides, set: (v) => setGuides(v) },
+    { t: "switch", label: "Guides at 36°, 72° and 108°", get: () => P.refs, set: (v) => setRefs(v) },
+    { t: "note", text: "Click point after point on the drawing. Clicks snap to corners and edges of the drawing and of the frame; hold Shift for a free point. Measure gives each length, each ratio, the nearest power of Φ and each corner's angle against the golden angle, below the drawing. In Angle mode, click a vertex and the ends of two arms: the angle between them against 137.51° and its partner 222.49°, in degrees and percent." } ] },
   loupe: { name: "Magnifier", on: () => !!lp && lp.get().on, items: [
     { t: "switch", label: "Magnifier on", get: () => !!lp && lp.get().on, set: (v) => lp.setOn(v) },
     { t: "chips", label: "Magnification", opts: ZOOMS.map((z) => [z, z + "×"]), get: () => P.zoom, set: (z) => lp.setZoom(z) },
@@ -186,7 +189,16 @@ stage.addEventListener("pointerdown", (e) => {
   if (!measuring || e.button !== 0) return;
   const part = onFrame(e) ? ov.partAt(e.clientX, e.clientY) : null;
   if (onFrame(e) && !part) { e.stopPropagation(); swallow = true; }     // keep an adjusted tap from the overlay, and its click too
-  if (!part) { e.preventDefault(); addPoint(snapAt(toLocal(e), e.shiftKey)); return; }
+  if (!part) {
+    e.preventDefault();
+    // Angle: a press on a placed point picks it up, to drag it somewhere else
+    if (P.mode === "angle") {
+      const p = toLocal(e), reach = coarse() ? 22 : 11; let best = -1, bd = reach;
+      pts.forEach((q, i) => { const d = Math.hypot(q.x - p[0], q.y - p[1]); if (d < bd) { bd = d; best = i; } });
+      if (best >= 0) { dragI = best; mh = null; try { stage.setPointerCapture(e.pointerId); } catch (_) { /* capture is a nicety */ } status("Moving point " + ["V", "A", "B"][best] + ". Release to set it."); drawMeasure(); return; }
+    }
+    addPoint(snapAt(toLocal(e), e.shiftKey)); return;
+  }
   if (part !== "ui") press = { p: toLocal(e), id: e.pointerId, shift: e.shiftKey };
 }, true);
 stage.addEventListener("click", (e) => { if (swallow && onFrame(e)) { e.stopPropagation(); e.preventDefault(); } swallow = false; }, true);
@@ -197,8 +209,11 @@ stage.addEventListener("pointerup", (e) => {
   const k = snapAt(q.p, q.shift); addPoint(k); kc = [k.x, k.y];
   stage.focus({ preventScroll: true });   // back to the drawing, so the keys go on measuring rather than moving or hiding the frame
 });
+const endDrag = () => { if (dragI < 0) return; dragI = -1; counted(); drawMeasure(); if (shown) showResults(); };
+stage.addEventListener("pointerup", endDrag); stage.addEventListener("pointercancel", endDrag); stage.addEventListener("lostpointercapture", endDrag);
 stage.addEventListener("pointermove", (e) => {
   const p = toLocal(e); hover = p; lp.move(e.clientX, e.clientY);
+  if (dragI >= 0) { const q = snapAt(p, e.shiftKey); pts[dragI] = { x: q.x, y: q.y, kind: q.kind, label: q.label }; kc = [q.x, q.y]; drawMeasure(); if (shown) showResults(); return; }
   if (measuring) { mh = onFrame(e) && e.buttons ? null : snapAt(p, e.shiftKey); drawMeasure(); }
 });
 stage.addEventListener("pointerleave", () => { hover = null; lp.hide(); if (measuring && document.activeElement !== stage) { mh = null; drawMeasure(); } });
@@ -226,6 +241,11 @@ for (const t of figs) {
       node = document.createElement("div"); const cap = document.createElement("p"); cap.textContent = it.label; const row = document.createElement("div"); row.className = "row"; row.setAttribute("role", "group"); row.setAttribute("aria-label", it.label);
       const bs = it.opts.map(([v, text]) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = text; b.addEventListener("click", () => it.set(v)); row.append(b); return [v, b]; });
       node.append(cap, row); sync = () => { for (const [v, b] of bs) b.setAttribute("aria-pressed", String(v === it.get())); };
+    } else if (it.t === "range") {
+      node = document.createElement("div"); const cap = document.createElement("p"); cap.textContent = it.label; const lab = document.createElement("label"), rg = document.createElement("input"), out = document.createElement("output");
+      rg.type = "range"; rg.min = it.min; rg.max = it.max; rg.setAttribute("aria-label", it.label); out.setAttribute("aria-hidden", "true"); lab.append(rg, out); node.append(cap, lab);
+      rg.addEventListener("input", () => it.set(+rg.value));
+      sync = () => { const v = it.get(); if (+rg.value !== v) rg.value = v; out.textContent = it.text(v); rg.setAttribute("aria-valuetext", it.text(v)); };
     } else { node = document.createElement("p"); node.textContent = it.text; }
     m.append(node); if (sync) figSync.push(sync);
   }
@@ -263,7 +283,7 @@ syncShape();
 syncDock();
 $("b-reset").addEventListener("click", () => {
   $("o-more").checked = false; $("o-ext").checked = false; $("o-free").checked = false; opShow(PhiOverlay.DEFAULTS.op);
-  Object.assign(P, PAGE_DEF); lp.setZoom(P.zoom, true); lp.setAt(P.at);
+  Object.assign(P, PAGE_DEF); lp.setZoom(P.zoom, true); lp.setAt(P.at); $("m-ga").checked = P.guides; $("m-refs").checked = P.refs; setMode(P.mode, true);
   ov.set(PhiOverlay.DEFAULTS); ov.show(); syncShape();
 });
 
@@ -278,7 +298,9 @@ function snapAt(p, off) {
 const KIND = { corner: "on a corner", edge: "on an edge", free: "free" };
 const where = (q) => (q.kind === "free" ? "free" : (q.label ? "on the " + q.label : KIND[q.kind]));
 function status(text) { $("m-count").textContent = text; }
+const ANGLE_STEP = ["Click the vertex V of the angle.", "Vertex placed. Click the end of arm 1 (A).", "Click the end of arm 2 (B).", "Angle set. Measure, drag a point to adjust it, or click to start another."];
 function counted() {
+  if (P.mode === "angle") { status(ANGLE_STEP[Math.min(pts.length, 3)]); return; }
   status(pts.length ? pts.length + " point" + (pts.length === 1 ? "" : "s") + (pts.length < 2 ? ". Place one more, then Measure." : ". Measure, or add more points.") : "Click points on the drawing, one after another.");
 }
 function setMeasure(on) {
@@ -292,7 +314,28 @@ function setMeasure(on) {
 $("b-measure").addEventListener("click", () => setMeasure(!measuring));
 function setGuides(v) { P.guides = v; $("m-ga").checked = v; save(); drawMeasure(); if (ov) ov.refreshTools(); }
 $("m-ga").checked = P.guides; $("m-ga").addEventListener("change", (e) => setGuides(e.target.checked));
+function setRefs(v) { P.refs = v; $("m-refs").checked = v; save(); drawMeasure(); if (ov) ov.refreshTools(); }
+$("m-refs").checked = P.refs; $("m-refs").addEventListener("change", (e) => setRefs(e.target.checked));
+// Points (a chain) or Angle (a vertex and two arms): the points placed so far do not carry over, as they mean something else
+function setMode(m, quiet) {
+  if (m !== "points" && m !== "angle") return;
+  const changed = P.mode !== m; P.mode = m;
+  $("mm-points").setAttribute("aria-pressed", String(m === "points")); $("mm-angle").setAttribute("aria-pressed", String(m === "angle")); $("m-anglehint").hidden = m !== "angle";
+  if (changed) { pts = []; shown = false; dragI = -1; $("m-out").replaceChildren(); $("m-text").hidden = true; }
+  if (!quiet) save();
+  counted(); drawMeasure(); if (ov) ov.refreshTools();
+}
+$("mm-points").addEventListener("click", () => setMode("points")); $("mm-angle").addEventListener("click", () => setMode("angle"));
+setMode(P.mode, true);
 function addPoint(q) {
+  if (P.mode === "angle") {
+    if (pts.length >= 3) pts = [];
+    pts.push({ x: q.x, y: q.y, kind: q.kind, label: q.label });
+    const i = pts.length - 1, nm = ["vertex V", "arm 1 end A", "arm 2 end B"][i];
+    status("Point " + nm + ", " + where(q) + ", at " + q.x.toFixed(1) + ", " + q.y.toFixed(1) + ". " + ANGLE_STEP[Math.min(pts.length, 3)]);
+    drawMeasure(); if (shown) showResults();
+    return;
+  }
   pts.push({ x: q.x, y: q.y, kind: q.kind, label: q.label });
   const i = pts.length - 1, a = pts[i - 1];
   status("Point " + M.name(i) + ", " + where(q) + ", at " + q.x.toFixed(1) + ", " + q.y.toFixed(1) + (a ? "; " + M.name(i - 1) + M.name(i) + " = " + Math.hypot(q.x - a.x, q.y - a.y).toFixed(1) + " px." : ".") + (pts.length >= 2 ? " Measure when ready." : ""));
@@ -303,11 +346,18 @@ $("m-undo").addEventListener("click", undo);
 $("m-clear").addEventListener("click", () => { pts = []; shown = false; $("m-out").replaceChildren(); counted(); drawMeasure(); });
 // the results stay up to date once shown: each new point, undo or resize redraws them
 function result() { return M.results(pts, { unit: ov && ov.visible() ? ov.unitPx() : 0 }); }
+function armsResult() { return pts.length >= 3 ? M.armsResult(pts[0], pts[1], pts[2], { unit: ov && ov.visible() ? ov.unitPx() : 0 }) : null; }
 function showResults() {
   const out = $("m-out"); out.replaceChildren();
-  if (pts.length < 2) { const li = document.createElement("li"); li.textContent = "Place at least two points first."; out.append(li); return null; }
-  const res = result(), L = M.lines(res);
   const add = (t, hit) => { const li = document.createElement("li"); li.textContent = t; if (hit) li.className = "hit"; out.append(li); };
+  if (P.mode === "angle") {
+    const res = armsResult();
+    if (!res) { add("Place the vertex and the ends of both arms first."); return null; }
+    M.armsLines(res).forEach((t) => add(t, res.theta !== null && ((/^Against the golden/.test(t) && Math.abs(res.vs.golden.gap) < 1) || (/^Against its partner/.test(t) && Math.abs(res.vs.partner.gap) < 1) || (/^Arm V. ÷/.test(t) && res.ratio && Math.abs(res.ratio.nearest.gapPercent) < 1))));
+    return res;
+  }
+  if (pts.length < 2) { add("Place at least two points first."); return null; }
+  const res = result(), L = M.lines(res);
   res.segs.forEach((sg, i) => add(L.segs[i], sg.nearest && Math.abs(sg.nearest.gapPercent) < 1));
   res.ratios.forEach((r, i) => add(L.ratios[i], r.nearest && Math.abs(r.nearest.gapPercent) < 1));
   res.angles.forEach((a, i) => add(L.angles[i], a.deg !== null && (Math.abs(a.gap) < 1 || Math.abs(a.ref.gap) < 1)));
@@ -315,12 +365,14 @@ function showResults() {
 }
 $("m-run").addEventListener("click", () => {
   shown = true; const res = showResults();
+  if (P.mode === "angle") { status(res ? (res.theta === null ? "An arm has no length, so there is no angle." : "The angle is " + res.theta.toFixed(2) + "°, " + Math.abs(res.vs.golden.gap).toFixed(2) + "° " + (res.vs.golden.gap >= 0 ? "above" : "below") + " the golden angle. Details below; marked lines are within 1%.") : "Place the vertex and the ends of both arms first."); return; }
   status(res ? res.segs.length + " length" + (res.segs.length === 1 ? "" : "s") + ", " + res.ratios.length + " ratio" + (res.ratios.length === 1 ? "" : "s") + " and " + res.angles.length + " angle" + (res.angles.length === 1 ? "" : "s") + " below. Marked lines are within 1% (or 1°) of a power of Φ or the golden angle." : "Place at least two points first.");
 });
 // Copy as text: the clipboard where the browser allows it, else a selected text box to copy by hand
 $("m-copy").addEventListener("click", async () => {
-  if (pts.length < 2) { status("Place at least two points first."); return; }
-  const t = M.text(result());
+  const arms = P.mode === "angle" ? armsResult() : null;
+  if (P.mode === "angle" ? !arms : pts.length < 2) { status(P.mode === "angle" ? "Place the vertex and the ends of both arms first." : "Place at least two points first."); return; }
+  const t = arms ? M.armsText(arms) : M.text(result());
   try { await navigator.clipboard.writeText(t); status("Copied the results as text."); return; } catch (_) { /* no clipboard here: show the text to copy by hand */ }
   const box = $("m-text"); box.hidden = false; box.value = t; box.focus(); box.select();
   status("The results are selected in the text box below: copy them with Ctrl+C or Command+C.");

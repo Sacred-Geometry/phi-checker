@@ -101,6 +101,22 @@
     partner: Object.freeze({ deg: 360 * value(-1), rad: 2 * Math.PI * value(-1), text: "180(√5 " + MINUS + " 1)°" }),
   });
   const goldenAngle = () => GOLDEN;
+  // An angle against the golden angle and its partner. theta is the angle between two arms, 0° to 180°. Read one way around it is theta, to
+  // be compared with the golden angle; read the other way around the same two arms make 360° − theta, to be compared with the partner.
+  // The gap is in degrees (read − reference) and in percent of the reference. Returns null for anything outside 0° to 180°.
+  function againstGolden(theta) {
+    if (!(theta >= 0 && theta <= 180)) return null;
+    const row = (turn, ref) => ({ turn, ref: ref.deg, gap: turn - ref.deg, gapPercent: (turn / ref.deg - 1) * 100, text: ref.text });
+    return { theta, golden: row(theta, GOLDEN), partner: row(360 - theta, GOLDEN.partner) };
+  }
+  // The clockwise turn from one arm to the other (0° to 360°) and the angle between the arms (0° to 180°), from the arms' directions.
+  // Directions are vectors [x, y] on a screen, where y grows downward, so a positive turn is clockwise. null if an arm has no length.
+  function turnBetween(u, v) {
+    if (!(Math.hypot(u[0], u[1]) > 0 && Math.hypot(v[0], v[1]) > 0)) return null;
+    let cw = Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]) * 180 / Math.PI;
+    if (cw < 0) cw += 360;
+    return { cw, ccw: cw === 0 ? 0 : 360 - cw, theta: Math.min(cw, 360 - cw) };
+  }
 
   // The angles of the golden triangle (36°–72°–72°), the gnomon (108°–36°–36°) and the regular pentagon, all multiples of 36° = 180°/5:
   // cos 36° = Φ/2, cos 72° = φ/2 = 1/(2Φ), cos 108° = −φ/2. The exact cosine text is kept, and the degrees are recomputed from the multiple.
@@ -117,7 +133,7 @@
     return { deg: best.deg, label: best.label, text: best.text, cos: best.cos, gap: deg - best.deg, gapPercent: (deg / best.deg - 1) * 100 };
   }
 
-  const api = Object.freeze({ PHI, phi, SQRT5, lucasFib, value, label, spoken, exactText, power, nearest, marks, goldenAngle, referenceAngles, nearestAngle });
+  const api = Object.freeze({ PHI, phi, SQRT5, lucasFib, value, label, spoken, exactText, power, nearest, marks, goldenAngle, againstGolden, turnBetween, referenceAngles, nearestAngle });
   root.PhiCore = api;
   if (typeof module === "object" && module && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
