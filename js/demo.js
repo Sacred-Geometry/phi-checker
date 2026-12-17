@@ -309,7 +309,7 @@ const S0 = ov.get();
 // the dock and the strip's toolbar drive the same state: whichever changed it, the dock's controls follow
 function syncDock() {
   const s = ov.get();
-  $("o-more").checked = s.more; $("o-ext").checked = s.ext; $("o-free").checked = s.free; opShow(s.op);
+  $("o-more").checked = s.more; $("o-fliph").checked = s.fliph; $("o-flipv").checked = s.flipv; $("o-ext").checked = s.ext; $("o-free").checked = s.free; opShow(s.op);
   for (const t of figs) $("b-" + t.id).setAttribute("aria-pressed", String(!!t.on()));
   figSync.forEach((f) => f());
   syncShape();
@@ -321,6 +321,8 @@ const opBtns = [...document.querySelectorAll("[data-op]")];
 const opShow = (v) => { $("o-op").value = v; $("o-op-v").textContent = v + "%"; $("o-op").setAttribute("aria-valuetext", v + " percent"); opBtns.forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.op === v))); };
 opShow(S0.op); $("o-op").addEventListener("input", (e) => { opShow(+e.target.value); ov.set({ op: +e.target.value }); });
 opBtns.forEach((b) => b.addEventListener("click", () => { opShow(+b.dataset.op); ov.set({ op: +b.dataset.op }); }));
+$("o-fliph").checked = S0.fliph; $("o-fliph").addEventListener("change", (e) => ov.set({ fliph: e.target.checked }));
+$("o-flipv").checked = S0.flipv; $("o-flipv").addEventListener("change", (e) => ov.set({ flipv: e.target.checked }));
 $("o-ext").checked = S0.ext; $("o-ext").addEventListener("change", (e) => ov.set({ ext: e.target.checked }));
 $("o-free").checked = S0.free; $("o-free").addEventListener("change", (e) => ov.set({ free: e.target.checked }));
 const shapeBtns = [...document.querySelectorAll("[data-shape]")];
@@ -337,7 +339,7 @@ syncDock();
   $("start-reset").addEventListener("click", () => $("b-reset").click());
 }
 $("b-reset").addEventListener("click", () => {
-  $("o-more").checked = false; $("o-ext").checked = false; $("o-free").checked = false; opShow(PhiOverlay.DEFAULTS.op);
+  $("o-more").checked = false; $("o-fliph").checked = false; $("o-flipv").checked = false; $("o-ext").checked = false; $("o-free").checked = false; opShow(PhiOverlay.DEFAULTS.op);
   Object.assign(P, PAGE_DEF); lp.setZoom(P.zoom, true); lp.setAt(P.at); $("m-ga").checked = P.guides; $("m-refs").checked = P.refs; setMode(P.mode, true);
   ov.set(PhiOverlay.DEFAULTS); ov.show(); syncShape();
 });
