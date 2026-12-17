@@ -20,7 +20,7 @@
   const { PHI, phi } = C;
   const NS = "http://www.w3.org/2000/svg";
 
-  const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 60, ext: false, more: false, free: false, rx: 0, ry: 0, tbx: false, tdet: false, tx: 0, ty: 0, tori: "auto",
+  const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 60, ext: false, more: false, flip: false, free: false, rx: 0, ry: 0, tbx: false, tdet: false, tx: 0, ty: 0, tori: "auto",
     circles: false, rout: 3, rin: 4, tri: false, tkind: "tri", tdepth: 6, spiral: false, skind: "arcs", mirror: false, pent: false, pkind: "both", pdepth: 2, gangle: false, grot: 0, gat: "center", gkind: "both", gmirror: false, glab: true });
   // the values a state key may take, besides its type
   const ENUM = { shape: ["frame", "h", "v"], tori: ["auto", "h", "v"], tkind: ["tri", "gnomon"], skind: ["arcs", "log", "both"], pkind: ["both", "pentagon", "star"], gat: ["center", "nw", "ne", "se", "sw"], gkind: ["golden", "both"] };
@@ -356,6 +356,9 @@
 
     // marks along a side: from (x0, y0) in direction (dx, dy), edge length len, outward normal (nx, ny); id and name say which edge
     function sideMarks(x0, y0, dx, dy, len, nx, ny, u, handle, id, name) {
+      // Flip: the scale starts from the other end of the edge and runs back the way it came (the smallest marks nearest that end)
+      if (S.flip) { x0 += dx * len; y0 += dy * len; dx = -dx; dy = -dy; }
+      const from = dx > 0 ? "left" : dx < 0 ? "right" : dy > 0 ? "top" : "bottom";
       const lo = S.more ? UNIT_MIN : -2, hi = S.more ? UNIT_MAX : 1;
       const list = C.marks(u, len, lo, hi, MINMARK);
       // I13: a label is drawn only where it clears the ones already placed (the 1 first, then the nearest powers); every tick stays
@@ -373,7 +376,7 @@
         const txt = m.label + (one ? "" : " = " + C.value(m.n).toFixed(4)) + " · " + m.d.toFixed(1) + " px";
         tips[key] = { x: px, y: py, nx, ny, t, text: txt };
         targets.points.push({ x: px, y: py, label: m.label + " mark, " + name + " edge" });
-        reads.push({ key, say: C.spoken(m.n) + ", " + m.d.toFixed(1) + " pixels from the start of the " + name + " edge" + (one ? "" : ", " + C.value(m.n).toFixed(4) + " times the 1") });
+        reads.push({ key, say: C.spoken(m.n) + ", " + m.d.toFixed(1) + " pixels from the " + from + " end of the " + name + " edge" + (one ? "" : ", " + C.value(m.n).toFixed(4) + " times the 1") });
         el("line", { x1: px, y1: py, x2: px + nx * (t + 12), y2: py + ny * (t + 12), class: "ov-tickhit", "data-tip": key }, g);
         if (!show.has(m.n)) continue;
         // a 1 whose handle stepped out from the edge (I14) has its label beyond the handle, not under it
@@ -429,7 +432,7 @@
       const what = S.shape === "frame" ? (S.h ? "Freed frame" : "Golden rectangle frame") : "Strip";
       return what + ", marked " + (S.unit === 0 ? "with the 1 on the short side" : "with the 1 at " + C.spoken(S.unit)) +
         ". Drag to move, pull a " + (S.shape === "frame" ? "corner or an edge" : "end") + " to resize" + (S.shape === "frame" ? " (Shift frees the golden shape)" : "") +
-        ". Arrow keys move it, Shift with arrows moves further, plus and minus resize, [ and ] step the 1 along the scale, M " + (S.shape === "frame" ? "minimizes it to a strip" : "brings the frame back") + ", E picks an edge and then the arrow keys pull it, Escape hides it." +
+        ". Arrow keys move it, Shift with arrows moves further, plus and minus resize, [ and ] step the 1 along the scale, F flips the scale to start from the other end, M " + (S.shape === "frame" ? "minimizes it to a strip" : "brings the frame back") + ", E picks an edge and then the arrow keys pull it, Escape hides it." +
         " Lengths are in CSS pixels, which browser zoom and the screen change; ratios between marks do not.";
     }
 
@@ -561,7 +564,7 @@
         }
       } else if (drag.h === "move") { S.x = (f.x + dx) / W; S.y = (f.y + dy) / H; keepIn(); }
       else if (drag.h === "one") {
-        const t = drag.ax === "x" ? p[0] - f.x : f.y + f.h - p[1];
+        const t = drag.ax === "x" ? (S.flip ? f.x + f.w - p[0] : p[0] - f.x) : (S.flip ? p[1] - f.y : f.y + f.h - p[1]);
         ghost = p;
         const base = unitPx(f) / C.value(S.unit);
         const r = unitRange(f); S.unit = clamp(Math.round(Math.log(Math.max(4, t) / base) / Math.log(PHI)), r[0], r[1]);
@@ -588,9 +591,10 @@
       const k = e.key, st = e.shiftKey ? 10 : 1; let hit = true;
       const onOne = e.target && e.target.getAttribute && e.target.getAttribute("data-h") === "one";
       if (onOne && (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown" || k === "Home" || k === "End")) {
-        // on the 1 mark itself the arrows slide it: toward the far end of the edge raises the power
-        const ax = e.target.getAttribute("data-ax"), rg = unitRange(frame()), up = ax === "x" ? k === "ArrowRight" : k === "ArrowUp";
-        const down = ax === "x" ? k === "ArrowLeft" : k === "ArrowDown";
+        // on the 1 mark itself the arrows slide it: toward the far end of the edge (from where the scale starts) raises the power
+        const ax = e.target.getAttribute("data-ax"), rg = unitRange(frame()), fl = S.flip;
+        const up = ax === "x" ? k === (fl ? "ArrowLeft" : "ArrowRight") : k === (fl ? "ArrowDown" : "ArrowUp");
+        const down = ax === "x" ? k === (fl ? "ArrowRight" : "ArrowLeft") : k === (fl ? "ArrowUp" : "ArrowDown");
         S.unit = k === "Home" ? rg[0] : k === "End" ? rg[1] : clamp(S.unit + (up ? 1 : down ? -1 : 0), rg[0], rg[1]);
         e.preventDefault(); e.stopPropagation(); refocus = ax; render(); commit(); return;
       }
@@ -624,6 +628,7 @@
       else if (k === "+" || k === "=") { S.w *= 1.03; if (S.h) S.h *= 1.03; } else if (k === "-" || k === "_") { S.w /= 1.03; if (S.h) S.h /= 1.03; }
       else if (k === "[") S.unit = Math.max(UNIT_MIN, S.unit - 1); else if (k === "]") S.unit = Math.min(UNIT_MAX, S.unit + 1);
       else if (k === "m" || k === "M") toggleStrip();
+      else if (k === "f" || k === "F") { S.flip = !S.flip; say(S.flip ? "Scale flipped." : "Scale back to its first direction."); }
       else if (k === "Escape") { e.preventDefault(); e.stopPropagation(); hide(); return; }
       else hit = false;
       if (hit) { e.preventDefault(); e.stopPropagation(); keepIn(); render(); commit(); }
@@ -701,8 +706,9 @@
     const tools = [
       { id: "powers", name: "Powers of φ", sym: "Φ", items: [
         { t: "switch", label: "Show more steps", get: () => S.more, set: (v) => set({ more: v }) },
+        { t: "switch", label: "Flip the scale (F)", get: () => S.flip, set: (v) => { set({ flip: v }); say(v ? "Scale flipped." : "Scale back to its first direction."); } },
         { t: "acts", opts: [["1 ÷ Φ", () => set({ unit: S.unit - 1 }), "Move the 1 down the scale"], ["1 × Φ", () => set({ unit: S.unit + 1 }), "Move the 1 up the scale"]] },
-        { t: "note", text: "Slide the blue 1 along the top or left edge and the labels step along … φ², φ, 1, Φ, Φ², Φ³ … With the frame or the 1 focused, [ and ] step it." } ] },
+        { t: "note", text: "Slide the blue 1 along the top or left edge and the labels step along … φ², φ, 1, Φ, Φ², Φ³ … With the frame or the 1 focused, [ and ] step it. Flip starts the smallest marks from the other end of each edge (the right of a horizontal edge, the top of a vertical one), and the 1 slides from there." } ] },
       { id: "size", name: "Size and screen", sym: "φ", items: [
         { t: "read", lines: readLines },
         { t: "note", text: "A CSS pixel is not a fixed length. Browser zoom and the screen's pixel density change it; the device pixels per CSS pixel above is what this window sees. Ratios between marks do not change." },
@@ -830,6 +836,7 @@
         if (j >= 0) { e.preventDefault(); e.stopPropagation(); btns[j].b.focus({ preventScroll: true }); }
         else if (k === "Escape") { e.preventDefault(); e.stopPropagation(); if (menuOpen) closeMenu(true); else hide(); }
         else if (k === "m" || k === "M") { e.preventDefault(); e.stopPropagation(); toggleStrip(); }
+        else if (k === "f" || k === "F") { e.preventDefault(); e.stopPropagation(); S.flip = !S.flip; say(S.flip ? "Scale flipped." : "Scale back to its first direction."); render(); commit(); }
       });
       ui.appendChild(r);
       return { el: r, btns };
