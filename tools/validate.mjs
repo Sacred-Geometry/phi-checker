@@ -588,6 +588,34 @@ const DESKTOP_CRATES = new Set(['tauri', 'tauri-build', 'tauri-plugin-global-sho
   if (!quiet) console.log('offline: service worker list, web app manifest, install data and extension pages checked');
 }
 
+// ---------- 10. Start here (S22) ----------
+// The page's three numbered steps, dismissible and remembered locally, a visible Reset, the clip kept light and loaded only on play,
+// and the same three lines in the extension's options page and in both READMEs.
+{
+  const pg = page || '', demo = text['js/demo.js'] || '';
+  const steps = /<ol id="start-steps">([\s\S]*?)<\/ol>/.exec(pg);
+  if (!steps) bad('index.html: the "Start here" list (ol#start-steps) is missing.');
+  else if ((steps[1].match(/<li>/g) || []).length !== 3) bad('index.html: "Start here" must have exactly three steps.');
+  for (const id of ['start', 'start-t', 'start-toggle', 'start-body', 'start-reset', 'clip', 'clip-v']) if (!pg.includes(`id="${id}"`)) bad(`index.html: id "${id}" of the Start here card is missing.`);
+  if (!/id="b-reset"[^>]*>[\s\S]*?<span class="lbl">Reset<\/span>/.test(pg)) bad('index.html: the Reset button must show the word "Reset" beside its icon.');
+  if (!/startHidden/.test(demo)) bad('js/demo.js: hiding the Start here card must be remembered (phiChecker.startHidden).');
+  const vid = /<video\b[^>]*>/.exec(pg);
+  if (!vid) bad('index.html: the clip (video) is missing.');
+  else {
+    if (!/\bpreload="none"/.test(vid[0]) || !/\bcontrols\b/.test(vid[0]) || /\bautoplay\b/.test(vid[0])) bad('index.html: the clip must have controls, preload="none" and no autoplay.');
+    for (const u of [/poster="([^"]+)"/.exec(vid[0]), /<source\b[^>]*\bsrc="([^"]+)"/.exec(pg)]) {
+      if (!u || isOutside(u[1])) { bad('index.html: the clip and its poster must be local files.'); continue; }
+      try { const st = await stat(join(root, u[1])); if (st.size > 1024 * 1024) bad(`${u[1]} is over 1 MB; keep the clip short and light.`); } catch { bad(`index.html: ${u[1]} does not exist.`); }
+    }
+  }
+  if (/\.mp4/.test((text['sw.js'] || '').replace(/\/\/.*$/gm, ''))) bad('sw.js: the clip is streamed in parts and must not be kept in FILES.');
+  for (const [f, src] of [['extension/options.html', text['extension/options.html']], ['extension/README.md', await readFile(join(root, 'extension/README.md'), 'utf8').catch(() => '')], ['desktop/README.md', await readFile(join(root, 'desktop/README.md'), 'utf8').catch(() => '')]]) {
+    if (!src || !/place the frame/i.test(src) || !/slide the 1/i.test(src) || !/measure/i.test(src)) bad(`${f}: must carry the three Start here steps (place the frame, slide the 1, measure).`);
+  }
+  if (!/Place the frame/.test(text['desktop/app/desktop.js'] || '') || !/Slide the 1/.test(text['desktop/app/desktop.js'] || '')) bad('desktop/app/desktop.js: the first-run note must say the three Start here steps.');
+  if (!quiet) console.log('start here: three steps, remembered hide, visible Reset, light clip, mirrored in the extension and desktop help');
+}
+
 // ---------- required files ----------
 for (const f of ['LICENSE', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md', 'docs/BUILD-PLAN.md', 'docs/HANDOFF.md', 'favicon.svg', '.claude/commands/start-session.md', '.claude/commands/end-session.md', 'js/phi-core.js', 'js/golden.js', 'js/overlay.js', 'js/measure.js', 'extension/manifest.json', 'extension/README.md', 'tools/sync-extension.mjs', 'tools/pack-extension.mjs', 'desktop/README.md', 'desktop/src-tauri/tauri.conf.json', '.github/workflows/desktop.yml', '.github/workflows/extension-release.yml', 'sw.js', 'manifest.webmanifest', 'data/install.json', 'js/install.js', 'privacy.html', 'docs/STORE-LISTING.md']) {
   try { await stat(join(root, f)); } catch { bad(`${f} is missing.`); }

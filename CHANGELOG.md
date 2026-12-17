@@ -4,6 +4,10 @@ Phi Checker · Golden Calipers. Versions: the page and the release share the tag
 
 ## Unreleased
 
+- **Start here** (S22): a short numbered card above the demo's tools, in three steps: place the frame (drag it, pull a corner or an edge), slide the 1 and read the marks, then Click to measure, click two points and Measure to read the length as a ratio to the 1, the nearest power of Φ and the gap in percent. **Hide the steps** puts it away and the choice is remembered in this browser only (`phiChecker.startHidden`); **Show the steps** brings it back. The three lines are also in the extension's options page and README, the desktop README and the desktop app's first-run note.
+- **Reset** now says "Reset" beside its icon in the demo's tools, and the Start here card has a Reset link under the steps.
+- **Short clip** (I73): `media/frame-in-use.mp4` (silent, recorded from the real page by `tools/record-clip.mjs`, with a poster image) plays from a "Watch a short clip" disclosure under the steps; it loads only when played. The service worker leaves range requests (streamed media) to the browser.
+
 - The bars in "One scale, stepping by Φ" are now drawn to scale: a bar's length is its value, so Φ is 1.618 times the 1 bar and each rung is Φ times the one below. They were spaced in equal steps from a shifted baseline (Φ looked 1.2 times the 1), which was not a true log scale either; the text no longer says "log scale".
 - A thin line runs on from the end of the 1 bar through every rung, so each bar reads against the unit. New CSS variable `--one` (the 1 bar's share of the longest bar, set from the data by `js/demo.js`).
 - Each rung of the scale has one spoken line for screen readers (the power, its value, and how many steps it is above or below the 1); the drawn cells are hidden from them so nothing is read twice.
