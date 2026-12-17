@@ -78,7 +78,7 @@
     return true;
   }
   // the frame's own rectangle, so its edge marks (which name themselves on hover) take the cursor too
-  function inFrame(x, y) { const f = ov.frame(); return x >= f.x - 4 && y >= f.y - 4 && x <= f.x + f.w + 4 && y <= f.y + f.h + 4; }
+  function inFrame(x, y) { return ov.contains(x, y, 4); }
   let through = true;
   function decide() {
     const want = !(hover && ours(hover[0], hover[1]));

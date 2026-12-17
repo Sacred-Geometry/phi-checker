@@ -8,7 +8,7 @@
   "use strict";
   const DB = "phiChecker", STORE = "prefs";
   const DEFAULTS = Object.freeze({ shape: "frame", op: 60, ext: false, more: false, theme: "auto", zoom: 3, at: "off", mode: "points", guides: true, refs: false, remember: false });
-  const ENUM = { shape: ["frame", "h", "v"], theme: ["auto", "light", "dark"], zoom: [2, 3, 5, 8, 10, 13], at: ["on", "off"], mode: ["points", "angle"] };
+  const ENUM = { shape: ["frame", "h", "v", "free"], theme: ["auto", "light", "dark"], zoom: [2, 3, 5, 8, 10, 13], at: ["on", "off"], mode: ["points", "angle"] };
 
   function clean(v) {
     const out = Object.assign({}, DEFAULTS);

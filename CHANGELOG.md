@@ -8,6 +8,7 @@ Phi Checker · Golden Calipers. Versions: the page and the release share the tag
 
 Notes for the GitHub release: [docs/release-notes/v1.3.md](docs/release-notes/v1.3.md).
 
+- **Free strip** (shape `free`): a strip placed by its two ends, so it lies at any angle, diagonally included. Choose **Free strip (any angle)** under Shape, or hold Shift while pulling an end of a flat or upright strip. Pull either end anywhere; Shift snaps the angle to 15° steps. Move it by its body or the arrow keys (plus and minus resize it about its middle). The marks, the blue 1, the golden figures and the readout ("at −13.9°") turn with it, snap targets for Measure follow the true corners and marks, and its toolbar sits beyond an end or beside the middle, inside the screen. The grip levels it back to flat or upright. New state keys `bx`, `by`; the extension's options page can start in a free strip. The desktop app's pass-through test follows the turned strip (new `contains(x, y, pad)` on the overlay).
 - **Flip the scale**: the Powers of φ menu has **Flip the horizontal edges** and **Flip the vertical edges** switches (and the F key on the frame or a toolbar: a strip flips its own direction, a frame both) that start each edge's marks from its other end: the smallest marks from the right of a horizontal edge or the top of a vertical one, instead of the left or bottom. The blue 1 slides, and its arrow keys step, from the flipped end; the mark reader names the end it counts from. New state keys `fliph` and `flipv`; the demo's Reset clears them.
 - A small **arrow beside the 1**, just inside the edge, points the way the marks grow; the 1's spoken value says it too ("Larger marks lie toward the right").
 - A mark reader's arrow keys now follow the screen: on a right-to-left edge (the bottom edge, or any flipped one) the Left arrow goes on to the next mark and the Right arrow back, as it looks.
@@ -18,7 +19,7 @@ Notes for the GitHub release: [docs/release-notes/v1.3.md](docs/release-notes/v1
 - The bars in "One scale, stepping by Φ" are now drawn to scale: a bar's length is its value, so Φ is 1.618 times the 1 bar and each rung is Φ times the one below. They were spaced in equal steps from a shifted baseline (Φ looked 1.2 times the 1), which was not a true log scale either; the text no longer says "log scale".
 - A thin line runs on from the end of the 1 bar through every rung, so each bar reads against the unit. New CSS variable `--one` (the 1 bar's share of the longest bar, set from the data by `js/demo.js`).
 - Each rung of the scale has one spoken line for screen readers (the power, its value, and how many steps it is above or below the 1); the drawn cells are hidden from them so nothing is read twice.
-- The offline cache is `phi-checker-v12`.
+- The offline cache is `phi-checker-v13`.
 
 ## 1.2 (December 16, 2026)
 

@@ -20,13 +20,14 @@
   const { PHI, phi } = C;
   const NS = "http://www.w3.org/2000/svg";
 
-  const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 60, ext: false, more: false, fliph: false, flipv: false, free: false, rx: 0, ry: 0, tbx: false, tdet: false, tx: 0, ty: 0, tori: "auto",
+  const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 60, ext: false, more: false, fliph: false, flipv: false, free: false, bx: 0.7, by: 0.45, rx: 0, ry: 0, tbx: false, tdet: false, tx: 0, ty: 0, tori: "auto",
     circles: false, rout: 3, rin: 4, tri: false, tkind: "tri", tdepth: 6, spiral: false, skind: "arcs", mirror: false, pent: false, pkind: "both", pdepth: 2, gangle: false, grot: 0, gat: "center", gkind: "both", gmirror: false, glab: true });
   // the values a state key may take, besides its type
-  const ENUM = { shape: ["frame", "h", "v"], tori: ["auto", "h", "v"], tkind: ["tri", "gnomon"], skind: ["arcs", "log", "both"], pkind: ["both", "pentagon", "star"], gat: ["center", "nw", "ne", "se", "sw"], gkind: ["golden", "both"] };
+  const ENUM = { shape: ["frame", "h", "v", "free"], tori: ["auto", "h", "v"], tkind: ["tri", "gnomon"], skind: ["arcs", "log", "both"], pkind: ["both", "pentagon", "star"], gat: ["center", "nw", "ne", "se", "sw"], gkind: ["golden", "both"] };
   const RANGE = { rout: [0, 5], rin: [0, 6], tdepth: [1, 8], pdepth: [1, 4], grot: [0, 359] };
   const UNIT_MIN = -16, UNIT_MAX = 16;   // where the 1 mark may sit, and how far the marks run either side of it, as powers of Φ (Φ¹⁶ ≈ 2207 covers a screen 8K wide)
   const KEEP = 24;                        // px of the frame that always stay inside the container
+  const MINFREE = 60;                     // the shortest a free strip is pulled, px
   const MINMARK = 6;                      // px: the nearest a mark may lie to the start of its edge
   const STRIP = 30;                       // thickness of a strip, px
   const CELL = 30, CELL_TOUCH = 44;       // a toolbar button, px (larger on a touch screen)
@@ -151,7 +152,7 @@
   function pick(s) {
     const o = {}; if (s) for (const k in DEFAULTS) if (k in s && typeof s[k] === typeof DEFAULTS[k]) o[k] = s[k];
     for (const k in ENUM) if (k in o && !ENUM[k].includes(o[k])) delete o[k];
-    for (const k of ["x", "y", "w", "h", "rx", "ry", "tx", "ty"]) if (k in o && !Number.isFinite(o[k])) delete o[k];
+    for (const k of ["x", "y", "w", "h", "bx", "by", "rx", "ry", "tx", "ty"]) if (k in o && !Number.isFinite(o[k])) delete o[k];
     for (const k in RANGE) if (k in o) { if (Number.isFinite(o[k])) o[k] = clamp(Math.round(o[k]), RANGE[k][0], RANGE[k][1]); else delete o[k]; }
     return o;
   }
@@ -167,10 +168,24 @@
     // I20: a fixed host covers the viewport, so its drawing size is the viewport's (without scrollbars), whatever the container is
     const viewport = () => { const d = document.documentElement; return { W: (d && d.clientWidth) || root.innerWidth, H: (d && d.clientHeight) || root.innerHeight }; };
     const size = o.size || (o.fixed ? viewport : () => ({ W: container.clientWidth, H: container.clientHeight }));
-    let lg = null, W = 1, H = 1, drag = null, version = 0, snap = null, refocus = null, ghost = null;
+    let lg = null, gd = null, xf = null, W = 1, H = 1, drag = null, version = 0, snap = null, refocus = null, ghost = null;
     let targets = { points: [], segs: [], circles: [] };   // what a measuring click may snap to: the frame's corners, edges and marks
     const coarse = () => !!(root.matchMedia && root.matchMedia("(pointer:coarse)").matches);
     const cell = () => (coarse() ? CELL_TOUCH : CELL);
+    // A free strip (shape "free") is placed by its two ends, (x, y) and (bx, by), as fractions of the container, so it can lie at any angle.
+    // It is drawn exactly as a horizontal strip, in a group turned about its start (the left end, or the lower one when it stands upright),
+    // so its labels read left to right and the marks, the 1, the figures and the handles all turn with it. xf is that turn while drawing.
+    function ends() {
+      const p1 = [S.x * W, S.y * H];
+      let p2 = [S.bx * W, S.by * H];
+      if (Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) < 1) p2 = [p1[0] + MINFREE, p1[1]];
+      const fwd = p2[0] - p1[0] > 0.5 || (Math.abs(p2[0] - p1[0]) <= 0.5 && p2[1] < p1[1]);
+      const L = fwd ? p1 : p2, R = fwd ? p2 : p1, th = Math.atan2(R[1] - L[1], R[0] - L[0]);
+      return { L, R, th, deg: -th * 180 / Math.PI, len: Math.hypot(R[0] - L[0], R[1] - L[1]), swapped: !fwd };
+    }
+    const turnOf = (e) => ({ c: Math.cos(e.th), s: Math.sin(e.th), x: e.L[0], y: e.L[1] });
+    const toScreen = (x, y) => (xf ? [xf.x + (x - xf.x) * xf.c - (y - xf.y) * xf.s, xf.y + (x - xf.x) * xf.s + (y - xf.y) * xf.c] : [x, y]);
+    const toLocalXY = (x, y) => (xf ? [xf.x + (x - xf.x) * xf.c + (y - xf.y) * xf.s, xf.y - (x - xf.x) * xf.s + (y - xf.y) * xf.c] : [x, y]);
     let tipKey = null, tips = {}, tg = null, menuOpen = null, nStrip = 0, gaHandle = null, edgeSel = null;   // edgeSel: the side the arrow keys pull (E picks it)
     const edgeAt = {};                      // the mark each edge's keyboard reader stands on, kept across drawings
 
@@ -197,6 +212,11 @@
     // and the length is held to what fits (I9: a vertical strip no longer runs past the bottom).
     // A strip whose toolbar was dragged away (tdet) keeps nothing back for it: it may run the full width or height of the container.
     function layout() {
+      if (S.shape === "free") {      // a free strip's toolbar lies as a row or a column, whichever the strip is nearer to, and holds nothing back
+        const e = ends(), c = cell(), rh = S.tori === "auto" ? Math.abs(Math.cos(e.th)) >= Math.abs(Math.sin(e.th)) : S.tori === "h";
+        let L = 1; while (L < 3 && Math.ceil(nStrip / L) * c > (rh ? W : H) - 2 * MARGIN) L++;
+        return { L, rhoriz: rh, rail: Math.ceil(nStrip / L) * c, c, avail: Math.max(40, W - 2 * MARGIN), res: 0, len: e.len };
+      }
       const horiz = S.shape === "h", A = (horiz ? W : H - 12) - 2 * MARGIN, c = cell();   // a vertical strip also leaves 12 px above its top end for the label and handle
       let L = 1;
       if (S.tdet) {          // a toolbar that was dragged away may lie as a row or a column, whichever way the strip lies (tori "auto")
@@ -210,19 +230,20 @@
     }
     function frame() {
       const x = S.x * W, y = S.y * H, w = S.w * W;
+      if (S.shape === "free") { const e = ends(); return { x: e.L[0], y: e.L[1] - STRIP / 2, w: e.len, h: STRIP, free: true, deg: e.deg, ends: e }; }   // x, y: the unturned strip, its start at the left
       if (S.shape === "h") return { x, y, w: layout().len, h: STRIP };
       if (S.shape === "v") return { x, y, w: STRIP, h: layout().len };
       return { x, y, w, h: S.h ? S.h * H : w / PHI };
     }
     // the unit (the length called 1) in px: the frame's short side, or φ of a strip's length, times Φ^unit
     function unitPx(f) {
-      const base = S.shape === "frame" ? Math.min(f.w, f.h) : (S.shape === "h" ? f.w : f.h) * phi;
+      const base = S.shape === "frame" ? Math.min(f.w, f.h) : (S.shape === "v" ? f.h : f.w) * phi;
       return base * C.value(S.unit);
     }
     // The 1 slides along the primary edge (the top of a frame or horizontal strip, the left of a vertical strip) and snaps to its marks,
     // so it may sit at any power whose mark lies on that edge: at least MINMARK px from the start and no further than the edge's end.
     function unitRange(f) {
-      const base = (S.shape === "frame" ? Math.min(f.w, f.h) : (S.shape === "h" ? f.w : f.h) * phi), len = S.shape === "v" ? f.h : f.w;
+      const base = (S.shape === "frame" ? Math.min(f.w, f.h) : (S.shape === "v" ? f.h : f.w) * phi), len = S.shape === "v" ? f.h : f.w;
       let lo = UNIT_MAX, hi = UNIT_MIN;
       for (let n = UNIT_MIN; n <= UNIT_MAX; n++) { const d = base * C.value(n); if (d >= MINMARK && d <= len + 0.5) { if (n < lo) lo = n; if (n > hi) hi = n; } }
       return lo > hi ? [0, 0] : [lo, hi];
@@ -230,6 +251,7 @@
     const fitUnit = () => { const r = unitRange(frame()); S.unit = clamp(Math.round(S.unit), r[0], r[1]); };
     // keep at least KEEP px of the frame inside the container
     function keepIn() {
+      if (S.shape === "free") { keepFree(); return; }
       const f = frame();
       if (S.shape === "frame") {
         S.x = clamp(f.x, KEEP - f.w, W - KEEP) / W;
@@ -244,12 +266,22 @@
       S.y = clamp(f.y, py, Math.max(py, H - py - bh)) / H;
     }
 
+    // a free strip stays whole inside the container (both ends, FREEIN px in): too long, it is shortened about its middle; else moved in
+    const FREEIN = 14;
+    function keepFree() {
+      const e = ends(); let a = e.swapped ? e.R : e.L, b = e.swapped ? e.L : e.R;
+      const dx = b[0] - a[0], dy = b[1] - a[1], kx = Math.abs(dx) > W - 2 * FREEIN ? (W - 2 * FREEIN) / Math.abs(dx) : 1, ky = Math.abs(dy) > H - 2 * FREEIN ? (H - 2 * FREEIN) / Math.abs(dy) : 1, k = Math.min(kx, ky);
+      if (k < 1) { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; a = [mx - dx * k / 2, my - dy * k / 2]; b = [mx + dx * k / 2, my + dy * k / 2]; }
+      const sx = clamp(0, FREEIN - Math.min(a[0], b[0]), W - FREEIN - Math.max(a[0], b[0])) , sy = clamp(0, FREEIN - Math.min(a[1], b[1]), H - FREEIN - Math.max(a[1], b[1]));
+      S.x = (a[0] + sx) / W; S.y = (a[1] + sy) / H; S.bx = (b[0] + sx) / W; S.by = (b[1] + sy) / H;
+    }
     // The golden field: the golden rectangle the circles, triangles, spiral and pentagon are drawn on. A golden frame is its own field.
     // A freed frame gets the largest golden rectangle inside it (I7), and a strip gets a golden cell on its measured edge, as long as the
     // strip and on the side with more room (I19), so none of these ever needs the frame back.
     function field(f) {
       if (S.shape === "frame") return G.goldenIn(f);
-      const horiz = S.shape === "h", t = (horiz ? f.w : f.h) * phi;
+      const horiz = S.shape !== "v", t = (horiz ? f.w : f.h) * phi;
+      if (S.shape === "free") return { x: f.x, y: f.y + f.h, w: f.w, h: t };   // below the strip as it lies, turning with it
       if (horiz) { const below = H - (f.y + f.h), r = below >= t || below >= f.y ? f.y + f.h : f.y - t; return { x: f.x, y: r, w: f.w, h: t }; }
       const right = W - (f.x + f.w), r = right >= t || right >= f.x ? f.x + f.w : f.x - t;
       return { x: r, y: f.y, w: t, h: f.h };
@@ -258,10 +290,10 @@
     function figures(f) {
       const L = [], fd = field(f), own = S.shape === "frame" && G.isGolden(f) && fd.w === f.w && fd.h === f.h;
       const any = S.circles || S.tri || S.spiral || S.pent || S.gangle, tp = (x, y, label) => targets.points.push({ x, y, label }), ts = (a, b, label) => targets.segs.push({ x1: a[0], y1: a[1], x2: b[0], y2: b[1], label });
-      const line = (a, b, cls) => el("line", { x1: n2(a[0]), y1: n2(a[1]), x2: n2(b[0]), y2: n2(b[1]), class: cls }, g);
-      const poly = (pts, cls) => el("path", { d: "M" + pts.map((p) => n2(p[0]) + " " + n2(p[1])).join("L") + "Z", class: cls }, g);
+      const line = (a, b, cls) => el("line", { x1: n2(a[0]), y1: n2(a[1]), x2: n2(b[0]), y2: n2(b[1]), class: cls }, gd);
+      const poly = (pts, cls) => el("path", { d: "M" + pts.map((p) => n2(p[0]) + " " + n2(p[1])).join("L") + "Z", class: cls }, gd);
       if (any && !own) {
-        el("rect", { x: n2(fd.x), y: n2(fd.y), width: n2(fd.w), height: n2(fd.h), class: "ov-field" }, g);
+        el("rect", { x: n2(fd.x), y: n2(fd.y), width: n2(fd.w), height: n2(fd.h), class: "ov-field" }, gd);
         for (const [x, y] of [[fd.x, fd.y], [fd.x + fd.w, fd.y], [fd.x + fd.w, fd.y + fd.h], [fd.x, fd.y + fd.h]]) tp(x, y, "golden field corner");
         if (S.glab && fd.w > 90) L.push({ x: fd.x + 8, y: fd.y + 15, a: "start", t: S.shape === "frame" ? "golden rectangle inside the frame" : "golden cell of the strip" });
       }
@@ -269,7 +301,7 @@
         const cx = fd.x + fd.w / 2, cy = fd.y + fd.h / 2, r0 = Math.min(fd.w, fd.h) / 2; let lastR = 0;
         for (const q of G.rings(r0, S.rout, S.rin)) {
           if (!(q.r > 2 && q.r < Math.max(W, H) * 1.2)) continue;
-          el("circle", { cx: n2(cx), cy: n2(cy), r: n2(q.r), class: "ov-ring" + (q.n === 0 ? " base" : "") }, g);
+          el("circle", { cx: n2(cx), cy: n2(cy), r: n2(q.r), class: "ov-ring" + (q.n === 0 ? " base" : "") }, gd);
           targets.circles.push({ cx, cy, r: q.r, label: "golden circle " + q.label });
           const lx = cx + q.r * Math.SQRT1_2, ly = cy - q.r * Math.SQRT1_2;
           if (S.glab && q.r - lastR >= 14 && lx > 8 && lx < W - 8 && ly > 14 && ly < H - 6) { L.push({ x: lx + 3, y: ly - 3, a: "start", t: q.label, c: "v" }); lastR = q.r; }
@@ -290,11 +322,11 @@
           for (const q of sp.squares) line(q[0], q[1], "ov-sq");
           const a = sp.arcs; let d = "M" + n2(a[0].from[0]) + " " + n2(a[0].from[1]);
           for (const q of a) d += "A" + n2(q.r) + " " + n2(q.r) + " 0 0 " + q.sweep + " " + n2(q.to[0]) + " " + n2(q.to[1]);
-          el("path", { d, class: "ov-spiral" }, g);
+          el("path", { d, class: "ov-spiral" }, gd);
           sp.joins.forEach((p, i) => tp(p[0], p[1], "spiral corner " + (i + 1)));
         }
-        if (log) el("path", { d: "M" + sp.log.map((p) => n2(p[0]) + " " + n2(p[1])).join("L"), class: "ov-log" }, g);
-        el("circle", { cx: n2(sp.pole[0]), cy: n2(sp.pole[1]), r: 3, class: "ov-pole" }, g);
+        if (log) el("path", { d: "M" + sp.log.map((p) => n2(p[0]) + " " + n2(p[1])).join("L"), class: "ov-log" }, gd);
+        el("circle", { cx: n2(sp.pole[0]), cy: n2(sp.pole[1]), r: 3, class: "ov-pole" }, gd);
         tp(sp.pole[0], sp.pole[1], "pole of the spiral");
         if (S.glab && fd.w > 90) L.push({ x: sp.pole[0] + 7, y: sp.pole[1] - 6, a: "start", t: "pole", c: "" });
       }
@@ -303,7 +335,7 @@
         pg.levels.forEach((lv, i) => {
           const v = lv.verts, nm = i === 0 ? "" : " (inner " + i + ")";
           if (S.pkind !== "star") { poly(v, "ov-pent"); v.forEach((p, j) => ts(p, v[(j + 1) % 5], "pentagon side" + nm)); }
-          if (S.pkind !== "pentagon") { el("path", { d: "M" + [0, 2, 4, 1, 3].map((j) => n2(v[j][0]) + " " + n2(v[j][1])).join("L") + "Z", class: "ov-star" }, g); v.forEach((p, j) => ts(p, v[(j + 2) % 5], "pentagram line" + nm)); }
+          if (S.pkind !== "pentagon") { el("path", { d: "M" + [0, 2, 4, 1, 3].map((j) => n2(v[j][0]) + " " + n2(v[j][1])).join("L") + "Z", class: "ov-star" }, gd); v.forEach((p, j) => ts(p, v[(j + 2) % 5], "pentagram line" + nm)); }
           v.forEach((p) => tp(p[0], p[1], (S.pkind === "star" ? "pentagram" : "pentagon") + " corner" + nm));
         });
         if (S.glab && pg.R > 50) {
@@ -333,16 +365,16 @@
       const len = Math.min(fd.w, fd.h) * (centered ? 0.5 : 1), t0 = (S.grot - 90) * Math.PI / 180, t1 = t0 + mir * GA.rad;
       const at = (t, k) => [vx + Math.cos(t) * k, vy + Math.sin(t) * k], sweep = mir > 0 ? 1 : 0;
       const e0 = at(t0, len), e1 = at(t1, len);
-      el("line", { x1: n2(vx), y1: n2(vy), x2: n2(e0[0]), y2: n2(e0[1]), class: "ov-ga" }, g);
-      el("line", { x1: n2(vx), y1: n2(vy), x2: n2(e1[0]), y2: n2(e1[1]), class: "ov-ga" }, g);
+      el("line", { x1: n2(vx), y1: n2(vy), x2: n2(e0[0]), y2: n2(e0[1]), class: "ov-ga" }, gd);
+      el("line", { x1: n2(vx), y1: n2(vy), x2: n2(e1[0]), y2: n2(e1[1]), class: "ov-ga" }, gd);
       // an arc from direction ta turning by da radians (clockwise when sign is 1), with a small arrowhead at its end
       const arc = (ta, da, sign, r, cls) => {
         const a = at(ta, r), b = at(ta + sign * da, r);
-        el("path", { d: `M${n2(a[0])} ${n2(a[1])}A${n2(r)} ${n2(r)} 0 ${da > Math.PI ? 1 : 0} ${sign > 0 ? 1 : 0} ${n2(b[0])} ${n2(b[1])}`, class: "ov-ga" + cls }, g);
+        el("path", { d: `M${n2(a[0])} ${n2(a[1])}A${n2(r)} ${n2(r)} 0 ${da > Math.PI ? 1 : 0} ${sign > 0 ? 1 : 0} ${n2(b[0])} ${n2(b[1])}`, class: "ov-ga" + cls }, gd);
         const tan = ta + sign * da + sign * Math.PI / 2, hs = 6, bx = b[0], by = b[1];
         const p1 = [bx - Math.cos(tan) * hs + Math.cos(tan + Math.PI / 2) * hs * 0.45, by - Math.sin(tan) * hs + Math.sin(tan + Math.PI / 2) * hs * 0.45];
         const p2 = [bx - Math.cos(tan) * hs - Math.cos(tan + Math.PI / 2) * hs * 0.45, by - Math.sin(tan) * hs - Math.sin(tan + Math.PI / 2) * hs * 0.45];
-        el("path", { d: `M${n2(bx)} ${n2(by)}L${n2(p1[0])} ${n2(p1[1])}L${n2(p2[0])} ${n2(p2[1])}Z`, class: "ov-gah" + cls }, g);
+        el("path", { d: `M${n2(bx)} ${n2(by)}L${n2(p1[0])} ${n2(p1[1])}L${n2(p2[0])} ${n2(p2[1])}Z`, class: "ov-gah" + cls }, gd);
       };
       const r1 = len * 0.5, r2 = len * 0.34;
       arc(t0, GA.rad, mir, r1, "");
@@ -374,14 +406,14 @@
       for (const m of list) {
         const px = x0 + dx * m.d, py = y0 + dy * m.d, one = m.n === 0, t = one ? 11 : 7, key = id + ":" + m.n;
         // Extend phi marks: only the measured edge (where the 1 slides) runs on, square to it, across the whole drawing
-        if (S.ext && handle) el("line", { x1: nx ? 0 : px, y1: ny ? 0 : py, x2: nx ? W : px, y2: ny ? H : py, class: "ov-ext" }, g);
-        el("line", { x1: px, y1: py, x2: px + nx * t, y2: py + ny * t, class: "ov-tick" + (one ? " one" : "") }, g);
+        if (S.ext && handle) el("line", { x1: nx ? 0 : px, y1: ny ? 0 : py, x2: nx ? W : px, y2: ny ? H : py, class: "ov-ext" }, gd);
+        el("line", { x1: px, y1: py, x2: px + nx * t, y2: py + ny * t, class: "ov-tick" + (one ? " one" : "") }, gd);
         // I16: every tick, labeled or skipped, tells what it is on hover; the edge's reader below does the same from the keyboard
         const txt = m.label + (one ? "" : " = " + C.value(m.n).toFixed(4)) + " · " + m.d.toFixed(1) + " px";
         tips[key] = { x: px, y: py, nx, ny, t, text: txt };
         targets.points.push({ x: px, y: py, label: m.label + " mark, " + name + " edge" });
         reads.push({ key, say: C.spoken(m.n) + ", " + m.d.toFixed(1) + " pixels from the " + from + " end of the " + name + " edge" + (one ? "" : ", " + C.value(m.n).toFixed(4) + " times the 1") });
-        el("line", { x1: px, y1: py, x2: px + nx * (t + 12), y2: py + ny * (t + 12), class: "ov-tickhit", "data-tip": key }, g);
+        el("line", { x1: px, y1: py, x2: px + nx * (t + 12), y2: py + ny * (t + 12), class: "ov-tickhit", "data-tip": key }, gd);
         if (!show.has(m.n)) continue;
         // a 1 whose handle stepped out from the edge (I14) has its label beyond the handle, not under it
         const near = one && handle && Math.min(m.d, len - m.d) < 20, lo9 = near ? 29 : t + 9;
@@ -391,21 +423,21 @@
           const ax = dy ? "y" : "x", way = dx > 0 ? "right" : dx < 0 ? "left" : dy > 0 ? "down" : "up";
           // a small arrow just inside the edge, beside the 1, points the way the marks grow (away from where the scale starts)
           { const cx = px - nx * 15, cy = py - ny * 15, qx = -dy, qy = dx;
-            el("path", { d: "M" + n2(cx - dx * 3 + qx * 3.5) + " " + n2(cy - dy * 3 + qy * 3.5) + "L" + n2(cx + dx * 4) + " " + n2(cy + dy * 4) + "L" + n2(cx - dx * 3 - qx * 3.5) + " " + n2(cy - dy * 3 - qy * 3.5), class: "ov-dir" }, g); }
+            el("path", { d: "M" + n2(cx - dx * 3 + qx * 3.5) + " " + n2(cy - dy * 3 + qy * 3.5) + "L" + n2(cx + dx * 4) + " " + n2(cy + dy * 4) + "L" + n2(cx - dx * 3 - qx * 3.5) + " " + n2(cy - dy * 3 - qy * 3.5), class: "ov-dir" }, gd); }
           // I14: within reach of a corner handle the 1's handle steps out from the edge on a short lead, so both stay reachable
-          if (near) { el("line", { x1: px, y1: py, x2: px + nx * 16, y2: py + ny * 16, class: "ov-lead" }, g); }
+          if (near) { el("line", { x1: px, y1: py, x2: px + nx * 16, y2: py + ny * 16, class: "ov-lead" }, gd); }
           const hx = near ? px + nx * 16 : px, hy = near ? py + ny * 16 : py;
-          if (coarse()) el("circle", { cx: hx, cy: hy, r: 22, class: "ov-hit", "data-h": "one", "data-ax": ax }, g);   // a finger-sized target (I12)
+          if (coarse()) el("circle", { cx: hx, cy: hy, r: 22, class: "ov-hit", "data-h": "one", "data-ax": ax }, gd);   // a finger-sized target (I12)
           const hd = el("circle", { cx: hx, cy: hy, r: 7, class: "ov-one" + (dy ? " v" : ""), "data-h": "one", "data-ax": ax, tabindex: "0", role: "slider",
             "aria-label": "The 1 mark, " + (dy ? "left" : "top") + " edge", "aria-orientation": dy ? "vertical" : "horizontal",
-            "aria-valuemin": unitRange(frame())[0], "aria-valuemax": unitRange(frame())[1], "aria-valuenow": S.unit, "aria-valuetext": "1 at " + C.spoken(S.unit) + ", " + u.toFixed(1) + " px. Larger marks lie toward the " + way + ". [ and ] or the arrow keys step it." }, g);
+            "aria-valuemin": unitRange(frame())[0], "aria-valuemax": unitRange(frame())[1], "aria-valuenow": S.unit, "aria-valuetext": "1 at " + C.spoken(S.unit) + ", " + u.toFixed(1) + " px. Larger marks lie toward the " + way + ". [ and ] or the arrow keys step it." }, gd);
           if (refocus === ax) { refocus = null; hd.focus({ preventScroll: true }); }
         }
       }
       if (!reads.length) return;
       // the edge's reader: one tab stop per edge; the arrows step through its marks, showing each one's text and speaking it
       const eg = el("g", { class: "ov-eg", tabindex: "0", role: "group", "aria-roledescription": "mark reader", "data-edge": id,
-        "aria-label": "Marks on the " + name + " edge: " + list.map((m) => m.label).join(", ") + ". Arrow keys step through them, starting from the " + from + " end, and read each." }, g);
+        "aria-label": "Marks on the " + name + " edge: " + list.map((m) => m.label).join(", ") + ". Arrow keys step through them, starting from the " + from + " end, and read each." }, gd);
       el("line", { x1: x0, y1: y0, x2: x0 + dx * len, y2: y0 + dy * len, class: "ov-egl" }, eg);
       eg.addEventListener("keydown", (e) => {
         if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -441,7 +473,7 @@
     function label() {
       const what = S.shape === "frame" ? (S.h ? "Freed frame" : "Golden rectangle frame") : "Strip";
       return what + ", marked " + (S.unit === 0 ? "with the 1 on the short side" : "with the 1 at " + C.spoken(S.unit)) +
-        ". Drag to move, pull a " + (S.shape === "frame" ? "corner or an edge" : "end") + " to resize" + (S.shape === "frame" ? " (Shift frees the golden shape)" : "") +
+        ". Drag to move, pull a " + (S.shape === "frame" ? "corner or an edge" : "end") + (S.shape === "free" ? " to put it at any angle (Shift snaps to 15 degrees)" : " to resize") + (S.shape === "frame" ? " (Shift frees the golden shape)" : "") +
         ". Arrow keys move it, Shift with arrows moves further, plus and minus resize, [ and ] step the 1 along the scale, F flips the scale to start from the other end, M " + (S.shape === "frame" ? "minimizes it to a strip" : "brings the frame back") + ", E picks an edge and then the arrow keys pull it, Escape hides it." +
         " Lengths are in CSS pixels, which browser zoom and the screen change; ratios between marks do not.";
     }
@@ -459,63 +491,71 @@
       fitUnit();
       const f = frame(), u = unitPx(f), cx = f.x + f.w / 2, cy = f.y + f.h / 2;
       tips = {};
+      // a free strip is drawn as a horizontal one in a group turned about its start; the snap targets are turned back to the screen below
+      xf = S.shape === "free" ? turnOf(f.ends) : null;
+      gd = xf ? el("g", { class: "ov-turn", transform: "rotate(" + n2(f.ends.th * 180 / Math.PI) + " " + n2(xf.x) + " " + n2(xf.y) + ")" }, g) : g;
       // golden overlays first, under the frame, on the golden field: the frame itself when it is golden
       const figLabels = figures(f);
       // the frame; opacity softens the fill and the labels, never the lines
-      lg = el("g", { class: "ov-labs", opacity: labelOpacity() }, g);
-      el("rect", { x: f.x, y: f.y, width: f.w, height: f.h, class: "ov-fill ov-body", "fill-opacity": (S.op / 100 * 0.4).toFixed(3), "data-h": "move" }, g);
-      el("rect", { x: f.x, y: f.y, width: f.w, height: f.h, class: "ov-edge" }, g);
+      lg = el("g", { class: "ov-labs", opacity: labelOpacity() }, gd);
+      el("rect", { x: f.x, y: f.y, width: f.w, height: f.h, class: "ov-fill ov-body", "fill-opacity": (S.op / 100 * 0.4).toFixed(3), "data-h": "move" }, gd);
+      el("rect", { x: f.x, y: f.y, width: f.w, height: f.h, class: "ov-edge" }, gd);
       const fc = [[f.x, f.y], [f.x + f.w, f.y], [f.x + f.w, f.y + f.h], [f.x, f.y + f.h]], what = S.shape === "frame" ? "frame" : "strip";
       fc.forEach((p, i) => { const q = fc[(i + 1) % 4]; targets.points.push({ x: p[0], y: p[1], label: what + " corner" }); targets.segs.push({ x1: p[0], y1: p[1], x2: q[0], y2: q[1], label: what + " edge" }); });
       // pull zones sit under the marks, so a 1 handle on an edge is still the one grabbed
       const cur = { n: "ns", s: "ns", e: "ew", w: "ew", nw: "nwse", se: "nwse", ne: "nesw", sw: "nesw" };
       const pulls = S.shape === "frame" ? [["n", f.x, f.y, f.x + f.w, f.y], ["e", f.x + f.w, f.y, f.x + f.w, f.y + f.h], ["s", f.x, f.y + f.h, f.x + f.w, f.y + f.h], ["w", f.x, f.y, f.x, f.y + f.h]]
-        : S.shape === "h" ? [["e", f.x + f.w, f.y, f.x + f.w, f.y + f.h], ["w", f.x, f.y, f.x, f.y + f.h]] : [["n", f.x, f.y, f.x + f.w, f.y], ["s", f.x, f.y + f.h, f.x + f.w, f.y + f.h]];
+        : S.shape !== "v" ? [["e", f.x + f.w, f.y, f.x + f.w, f.y + f.h], ["w", f.x, f.y, f.x, f.y + f.h]] : [["n", f.x, f.y, f.x + f.w, f.y], ["s", f.x, f.y + f.h, f.x + f.w, f.y + f.h]];
       for (const [k, x1, y1, x2, y2] of pulls) {
-        const a = { x1, y1, x2, y2, class: "ov-ehit", "data-h": k, style: "cursor:" + cur[k] + "-resize" };
+        const a = { x1, y1, x2, y2, class: "ov-ehit", "data-h": k, style: S.shape === "free" ? "cursor:move" : "cursor:" + cur[k] + "-resize" };
         if (S.shape === "frame") { const sx = Math.sign(x2 - x1), sy = Math.sign(y2 - y1), r = Math.min(8, (Math.abs(x2 - x1) + Math.abs(y2 - y1)) / 4); a.x1 = x1 + sx * r; a.y1 = y1 + sy * r; a.x2 = x2 - sx * r; a.y2 = y2 - sy * r; }
         if (coarse()) a.style += ";stroke-width:26";
-        el("line", a, g);
+        el("line", a, gd);
       }
       // a touch screen has no hover to show a pull zone, so each one carries a small grip at its middle (when the side is long enough)
       if (coarse()) for (const [, x1, y1, x2, y2] of pulls) {
         const len = Math.hypot(x2 - x1, y2 - y1), mx = (x1 + x2) / 2, my = (y1 + y2) / 2, ux = (x2 - x1) / len, uy = (y2 - y1) / len, hl = Math.min(10, len / 4);
-        if (len >= 40) el("line", { x1: n2(mx - ux * hl), y1: n2(my - uy * hl), x2: n2(mx + ux * hl), y2: n2(my + uy * hl), class: "ov-pm" }, g);
+        if (len >= 40) el("line", { x1: n2(mx - ux * hl), y1: n2(my - uy * hl), x2: n2(mx + ux * hl), y2: n2(my + uy * hl), class: "ov-pm" }, gd);
       }
       if (edgeSel && !sidesOf().includes(edgeSel)) edgeSel = null;
       const sel = edgeSel && pulls.find((q) => q[0] === edgeSel);
-      if (sel) el("line", { x1: sel[1], y1: sel[2], x2: sel[3], y2: sel[4], class: "ov-pulling" }, g);
+      if (sel) el("line", { x1: sel[1], y1: sel[2], x2: sel[3], y2: sel[4], class: "ov-pulling" }, gd);
       if (S.shape === "frame") {
         // the golden cut: the square off the left and the smaller golden rectangle beside it
-        if (f.w >= f.h) { el("line", { x1: f.x + f.h, y1: f.y, x2: f.x + f.h, y2: f.y + f.h, class: "ov-sq" }, g); targets.segs.push({ x1: f.x + f.h, y1: f.y, x2: f.x + f.h, y2: f.y + f.h, label: "golden cut" }); }
+        if (f.w >= f.h) { el("line", { x1: f.x + f.h, y1: f.y, x2: f.x + f.h, y2: f.y + f.h, class: "ov-sq" }, gd); targets.segs.push({ x1: f.x + f.h, y1: f.y, x2: f.x + f.h, y2: f.y + f.h, label: "golden cut" }); }
         sideMarks(f.x, f.y, 1, 0, f.w, 0, -1, u, true, "top", "top");                    // top, left to right
         sideMarks(f.x + f.w, f.y, 0, 1, f.h, 1, 0, u, false, "right", "right");          // right, top to bottom
         sideMarks(f.x + f.w, f.y + f.h, -1, 0, f.w, 0, 1, u, false, "bottom", "bottom"); // bottom, right to left
         sideMarks(f.x, f.y + f.h, 0, -1, f.h, -1, 0, u, true, "left", "left");           // left, bottom to top
-      } else if (S.shape === "h") { sideMarks(f.x, f.y, 1, 0, f.w, 0, -1, u, true, "top", "top"); sideMarks(f.x, f.y + f.h, 1, 0, f.w, 0, 1, u, false, "bottom", "bottom"); }
+      } else if (S.shape !== "v") { sideMarks(f.x, f.y, 1, 0, f.w, 0, -1, u, true, "top", "top"); sideMarks(f.x, f.y + f.h, 1, 0, f.w, 0, 1, u, false, "bottom", "bottom"); }
       else { sideMarks(f.x, f.y + f.h, 0, -1, f.h, -1, 0, u, true, "left", "left"); sideMarks(f.x + f.w, f.y + f.h, 0, -1, f.h, 1, 0, u, false, "right", "right"); }
       // the scale's name, when the steps are expanded
       if (S.more && f.w > 150 && f.h > 44) { const cap = el("text", { x: f.x + 10, y: f.y + 18, class: "ov-cap" }, lg); cap.textContent = "Powers of φ · 1 at " + C.label(S.unit); }
-      if (figLabels.length) { const fl = el("g", { class: "ov-fl" }, g); for (const q of figLabels) { const t = el("text", { x: n2(q.x), y: n2(q.y), "text-anchor": q.a || "middle", class: "ov-gl" + (q.c ? " " + q.c : "") }, fl); t.textContent = q.t; } }
+      if (figLabels.length) { const fl = el("g", { class: "ov-fl" }, gd); for (const q of figLabels) { const t = el("text", { x: n2(q.x), y: n2(q.y), "text-anchor": q.a || "middle", class: "ov-gl" + (q.c ? " " + q.c : "") }, fl); t.textContent = q.t; } }
       // Handles (D10): nothing is drawn over the start of a mark. A corner shows two short marks along its edges and has a transparent target;
       // each edge of a frame is a transparent pull zone (hover shows it), so the frame can be pulled from any side. A strip is pulled from either
       // end: the right or left end of a horizontal strip, the top or bottom end of a vertical one.
       const cn = [[f.x, f.y, "nw", 1, 1], [f.x + f.w, f.y, "ne", -1, 1], [f.x + f.w, f.y + f.h, "se", -1, -1], [f.x, f.y + f.h, "sw", 1, -1]], arm = Math.max(4, Math.min(11, f.w / 3, f.h / 3));
       for (const [hx, hy, k, sx, sy] of cn) {
-        const hg = el("g", { class: "ov-hg" }, g);
+        const hg = el("g", { class: "ov-hg" }, gd);
         el("path", { d: "M" + n2(hx + sx * arm) + " " + n2(hy) + "L" + n2(hx) + " " + n2(hy) + "L" + n2(hx) + " " + n2(hy + sy * arm), class: "ov-cm" }, hg);
         if (S.shape !== "frame") continue;      // a strip's ends are its pull zones; its corners are marks only
         if (coarse()) el("rect", { x: hx - 22, y: hy - 22, width: 44, height: 44, class: "ov-hit", "data-h": k, style: "cursor:pointer" }, hg);
         el("rect", { x: hx - 8, y: hy - 8, width: 16, height: 16, class: "ov-h", "data-h": k, style: "cursor:" + cur[k] + "-resize" }, hg);
       }
       if (gaHandle) {
-        if (coarse()) el("circle", { cx: n2(gaHandle.x), cy: n2(gaHandle.y), r: 22, class: "ov-hit", "data-h": "garm" }, g);
+        if (coarse()) el("circle", { cx: n2(gaHandle.x), cy: n2(gaHandle.y), r: 22, class: "ov-hit", "data-h": "garm" }, gd);
         el("circle", { cx: n2(gaHandle.x), cy: n2(gaHandle.y), r: 6.5, class: "ov-garm", "data-h": "garm", tabindex: "0", role: "slider", "aria-label": "Turn the golden angle",
-          "aria-valuemin": 0, "aria-valuemax": 359, "aria-valuenow": S.grot, "aria-valuetext": "Arm 1 turned " + S.grot + " degrees clockwise from straight up. The arrow keys turn it by 1 degree, Shift by 10, Home resets it." }, g);
+          "aria-valuemin": 0, "aria-valuemax": 359, "aria-valuenow": S.grot, "aria-valuetext": "Arm 1 turned " + S.grot + " degrees clockwise from straight up. The arrow keys turn it by 1 degree, Shift by 10, Home resets it." }, gd);
         if (refocus === "garm") { refocus = null; const hd = g.querySelector(".ov-garm[tabindex]"); if (hd) hd.focus({ preventScroll: true }); }
       }
-      if (drag && drag.h === "one" && ghost) { const gx = drag.ax === "x" ? ghost[0] : f.x, gy = drag.ax === "x" ? f.y : ghost[1]; el("circle", { cx: gx, cy: gy, r: 11, class: "ov-ghost" }, g); }
-      tg = el("g", { class: "ov-tipg" }, g); if (tipKey && !tips[tipKey]) tipKey = null; showTip();
+      if (drag && drag.h === "one" && ghost) { const gx = drag.ax === "x" ? ghost[0] : f.x, gy = drag.ax === "x" ? f.y : ghost[1]; el("circle", { cx: gx, cy: gy, r: 11, class: "ov-ghost" }, gd); }
+      if (xf) {
+        for (const q of targets.points) { const t = toScreen(q.x, q.y); q.x = t[0]; q.y = t[1]; }
+        for (const q of targets.segs) { const a = toScreen(q.x1, q.y1), b = toScreen(q.x2, q.y2); q.x1 = a[0]; q.y1 = a[1]; q.x2 = b[0]; q.y2 = b[1]; }
+        for (const q of targets.circles) { const t = toScreen(q.cx, q.cy); q.cx = t[0]; q.cy = t[1]; }
+      }
+      tg = el("g", { class: "ov-tipg" }, gd); if (tipKey && !tips[tipKey]) tipKey = null; showTip();
       if (keep && !g.contains(shadow.activeElement)) { const back = g.querySelector(keep); (back || g).focus({ preventScroll: true }); }
       g.classList.toggle("dragging", !!drag);
       g.setAttribute("aria-label", label());
@@ -529,7 +569,34 @@
     // opposite side stays put. A golden frame stays golden (centered across the pull); a freed frame stays freed, changing only that
     // dimension; free (Shift, or the Free switch) frees a golden one. A strip's pulled end stops where the strip and its toolbar still
     // fit inside the container, so the other end is never pushed.
+    // Free strip: one end ("w" the start, "e" the other) goes to where the pull puts it, anywhere in the container; the other stays. Shift (snap)
+    // keeps the angle to whole 15° steps. Never shorter than MINFREE.
+    function pullFree(side, f, dx, dy, snap) {
+      const e = f.ends, mover = side === "w" ? e.L : e.R, fixed = side === "w" ? e.R : e.L, STEP = Math.PI / 12;
+      let nx = mover[0] + dx, ny = mover[1] + dy;
+      if (snap) { const a = Math.round(Math.atan2(ny - fixed[1], nx - fixed[0]) / STEP) * STEP, r = Math.hypot(nx - fixed[0], ny - fixed[1]); nx = fixed[0] + r * Math.cos(a); ny = fixed[1] + r * Math.sin(a); }
+      const r = Math.hypot(nx - fixed[0], ny - fixed[1]);
+      if (r < MINFREE) { const a = r > 0.5 ? Math.atan2(ny - fixed[1], nx - fixed[0]) : (side === "w" ? Math.PI : 0); nx = fixed[0] + MINFREE * Math.cos(a); ny = fixed[1] + MINFREE * Math.sin(a); }
+      nx = clamp(nx, FREEIN, W - FREEIN); ny = clamp(ny, FREEIN, H - FREEIN);
+      if ((side === "w") !== e.swapped) { S.x = nx / W; S.y = ny / H; } else { S.bx = nx / W; S.by = ny / H; }   // the start is (x, y) unless the ends have swapped
+      keepIn();
+    }
+    // the two ends of the strip that lies (or stands) now, as free-strip state: x, y the start, bx, by the other end
+    function freeEnds() {
+      const f = frame();
+      if (S.shape === "free") return { x: S.x, y: S.y, bx: S.bx, by: S.by };
+      if (S.shape === "v") return { x: (f.x + STRIP / 2) / W, y: (f.y + f.h) / H, bx: (f.x + STRIP / 2) / W, by: f.y / H };
+      return { x: f.x / W, y: (f.y + f.h / 2) / H, bx: (f.x + f.w) / W, by: (f.y + f.h / 2) / H };
+    }
+    // leaving a free strip for a frame or a horizontal or vertical strip: put it where its start was, as long as it is
+    function fromFree(shape) {
+      const e = ends(), L = e.L;
+      if (shape === "v") return { x: (L[0] - STRIP / 2) / W, y: (L[1] - e.len) / H, w: e.len / W };
+      if (shape === "h") return { x: L[0] / W, y: (L[1] - STRIP / 2) / H, w: e.len / W };
+      return { x: L[0] / W, y: (L[1] - S.w * W / PHI / 2) / H };
+    }
     function pullEdge(side, f, dx, dy, free, freed) {
+      if (S.shape === "free") { pullFree(side, f, dx, dy, free); return; }
       if (S.shape !== "frame") {
         const l = layout(), horiz = S.shape === "h", len = horiz ? f.w : f.h, d = horiz ? dx : dy, far = side === "e" || side === "s";
         const room = far ? (horiz ? W - MARGIN - l.res - f.x : H - MARGIN - 12 - l.res - f.y) : (horiz ? f.x + f.w - MARGIN : f.y + f.h - MARGIN - 12);
@@ -548,7 +615,7 @@
       S.w = nw / W; S.x = x / W; S.y = y / H; keepIn();
     }
     // the sides that can be pulled, in the order the E key steps through them
-    const sidesOf = () => (S.shape === "frame" ? ["n", "e", "s", "w"] : S.shape === "h" ? ["e", "w"] : ["s", "n"]);
+    const sidesOf = () => (S.shape === "frame" ? ["n", "e", "s", "w"] : S.shape === "v" ? ["s", "n"] : ["e", "w"]);
     const SIDE = { n: "top", e: "right", s: "bottom", w: "left" };
 
     const toLocal = (e) => { const b = svg.getBoundingClientRect(); return [(e.clientX - b.left) * W / (b.width || 1), (e.clientY - b.top) * H / (b.height || 1)]; };
@@ -560,22 +627,32 @@
       if (!h || e.button > 0) return;
       e.preventDefault(); e.stopPropagation();
       try { svg.setPointerCapture(e.pointerId); } catch (_) { /* capture is a nicety */ }
-      drag = { h, ax: e.target.getAttribute("data-ax"), p: toLocal(e), f: frame(), id: e.pointerId, ga: gaHandle, freed: S.h !== 0 };
+      drag = { h, ax: e.target.getAttribute("data-ax"), p: toLocal(e), f: frame(), id: e.pointerId, ga: gaHandle, freed: S.h !== 0, s0: { x: S.x, y: S.y, bx: S.bx, by: S.by } };
       g.focus({ preventScroll: true });
     });
     svg.addEventListener("pointermove", (e) => {
       if (!drag || e.pointerId !== drag.id) return;
-      const p = toLocal(e), dx = p[0] - drag.p[0], dy = p[1] - drag.p[1], f = drag.f, free = S.free || e.shiftKey;
+      const p = toLocal(e), dx = p[0] - drag.p[0], dy = p[1] - drag.p[1], free = S.free || e.shiftKey, q = toLocalXY(p[0], p[1]);   // q: the pointer in the strip's own (unturned) drawing
+      // Shift on an end of a flat or upright strip frees it: from then on the end goes wherever the pointer does
+      if (e.shiftKey && (S.shape === "h" || S.shape === "v") && ["e", "w", "n", "s"].includes(drag.h) && Math.hypot(dx, dy) > 3) {
+        const ge = freeEnds(), side = S.shape === "v" ? (drag.h === "s" ? "w" : "e") : drag.h;
+        Object.assign(S, ge, { shape: "free" }); drag.h = side; drag.f = frame(); drag.p = p; drag.s0 = { x: S.x, y: S.y, bx: S.bx, by: S.by };
+        render(); return;
+      }
+      const f = drag.f;
       if (drag.h === "garm") {
         // turn arm 1 to point at the pointer: degrees clockwise from straight up, whole degrees (Shift: whole 5s)
-        if (drag.ga && Math.hypot(p[0] - drag.ga.vx, p[1] - drag.ga.vy) > 3) {
-          let a = Math.atan2(p[1] - drag.ga.vy, p[0] - drag.ga.vx) * 180 / Math.PI + 90; a = ((a % 360) + 360) % 360;
+        if (drag.ga && Math.hypot(q[0] - drag.ga.vx, q[1] - drag.ga.vy) > 3) {
+          let a = Math.atan2(q[1] - drag.ga.vy, q[0] - drag.ga.vx) * 180 / Math.PI + 90; a = ((a % 360) + 360) % 360;
           S.grot = Math.round(e.shiftKey ? Math.round(a / 5) * 5 : a) % 360;
         }
-      } else if (drag.h === "move") { S.x = (f.x + dx) / W; S.y = (f.y + dy) / H; keepIn(); }
+      } else if (drag.h === "move") {
+        if (S.shape === "free") { const z = drag.s0; S.x = z.x + dx / W; S.y = z.y + dy / H; S.bx = z.bx + dx / W; S.by = z.by + dy / H; } else { S.x = (f.x + dx) / W; S.y = (f.y + dy) / H; }
+        keepIn();
+      }
       else if (drag.h === "one") {
-        const t = drag.ax === "x" ? (S.fliph ? f.x + f.w - p[0] : p[0] - f.x) : (S.flipv ? p[1] - f.y : f.y + f.h - p[1]);
-        ghost = p;
+        const t = drag.ax === "x" ? (S.fliph ? f.x + f.w - q[0] : q[0] - f.x) : (S.flipv ? q[1] - f.y : f.y + f.h - q[1]);
+        ghost = q;
         const base = unitPx(f) / C.value(S.unit);
         const r = unitRange(f); S.unit = clamp(Math.round(Math.log(Math.max(4, t) / base) / Math.log(PHI)), r[0], r[1]);
       } else if (drag.h.length === 1) pullEdge(drag.h, f, dx, dy, free, drag.freed);
@@ -596,7 +673,7 @@
 
     // F: flip the scale on the axes this shape measures along: a strip's own, a frame's both (all flipped back if any is)
     function flipScale() {
-      const axes = S.shape === "h" ? ["fliph"] : S.shape === "v" ? ["flipv"] : ["fliph", "flipv"], on = !axes.some((k) => S[k]);
+      const axes = S.shape === "h" || S.shape === "free" ? ["fliph"] : S.shape === "v" ? ["flipv"] : ["fliph", "flipv"], on = !axes.some((k) => S[k]);
       for (const k of axes) S[k] = on;
       for (const k in edgeAt) delete edgeAt[k];   // the readers count marks from the other end now
       say(on ? "Scale flipped." : "Scale back to its first direction.");
@@ -640,9 +717,14 @@
         if (k !== "Shift" && k !== "Tab" && edgeSel) stop();
       }
       if (onOne && (k === "[" || k === "]")) refocus = e.target.getAttribute("data-ax");
-      if (k === "ArrowLeft") S.x -= st / W; else if (k === "ArrowRight") S.x += st / W;
-      else if (k === "ArrowUp") S.y -= st / H; else if (k === "ArrowDown") S.y += st / H;
-      else if (k === "+" || k === "=") { S.w *= 1.03; if (S.h) S.h *= 1.03; } else if (k === "-" || k === "_") { S.w /= 1.03; if (S.h) S.h /= 1.03; }
+      const fr = S.shape === "free";   // a free strip moves and resizes by both its ends
+      if (k === "ArrowLeft") { S.x -= st / W; if (fr) S.bx -= st / W; } else if (k === "ArrowRight") { S.x += st / W; if (fr) S.bx += st / W; }
+      else if (k === "ArrowUp") { S.y -= st / H; if (fr) S.by -= st / H; } else if (k === "ArrowDown") { S.y += st / H; if (fr) S.by += st / H; }
+      else if (k === "+" || k === "=" || k === "-" || k === "_") {
+        const m = k === "+" || k === "=" ? 1.03 : 1 / 1.03;
+        if (fr) { const mx = (S.x + S.bx) / 2, my = (S.y + S.by) / 2; S.x = mx + (S.x - mx) * m; S.y = my + (S.y - my) * m; S.bx = mx + (S.bx - mx) * m; S.by = my + (S.by - my) * m; }
+        else { S.w *= m; if (S.h) S.h *= m; }
+      }
       else if (k === "[") S.unit = Math.max(UNIT_MIN, S.unit - 1); else if (k === "]") S.unit = Math.min(UNIT_MAX, S.unit + 1);
       else if (k === "m" || k === "M") toggleStrip();
       else if (k === "f" || k === "F") flipScale();
@@ -678,7 +760,7 @@
       if (S.shape === "frame") {
         const r = f.w / f.h, nr = C.nearest(r);
         out.push("Frame " + f.w.toFixed(1) + " × " + f.h.toFixed(1) + " px", "Ratio " + r.toFixed(6) + (nr ? (Math.abs(nr.gap) < 1e-9 ? " = Φ" : " ≈ " + nr.label + " (" + (nr.gap >= 0 ? "+" : "") + nr.gapPercent.toFixed(2) + "%)") : ""));
-      } else out.push("Strip " + Math.max(f.w, f.h).toFixed(1) + " px long");
+      } else out.push("Strip " + Math.max(f.w, f.h).toFixed(1) + " px long" + (S.shape === "free" ? " at " + f.deg.toFixed(1) + "° (0° flat, up to the right is positive)" : ""));
       out.push(S.unit === 0 ? "1 = " + u.toFixed(1) + " px" : "1 at " + C.label(S.unit) + " = " + u.toFixed(1) + " px", dpr().toFixed(2) + " screen px per CSS px");
       return out;
     }
@@ -723,15 +805,17 @@
     const tools = [
       { id: "powers", name: "Powers of φ", sym: "Φ", items: [
         { t: "switch", label: "Show more steps", get: () => S.more, set: (v) => set({ more: v }) },
-        { t: "switch", label: "Flip the horizontal edges (F)", when: () => S.shape !== "v", get: () => S.fliph, set: (v) => { set({ fliph: v }); say(v ? "Horizontal scale flipped: it starts from the right." : "Horizontal scale starts from the left."); } },
-        { t: "switch", label: "Flip the vertical edges (F)", when: () => S.shape !== "h", get: () => S.flipv, set: (v) => { set({ flipv: v }); say(v ? "Vertical scale flipped: it starts from the top." : "Vertical scale starts from the bottom."); } },
+        { t: "switch", label: "Flip the scale (F)", when: () => S.shape === "free", get: () => S.fliph, set: (v) => { set({ fliph: v }); say(v ? "Scale flipped: it starts from the other end." : "Scale starts from its first end."); } },
+        { t: "switch", label: "Flip the horizontal edges (F)", when: () => S.shape !== "v" && S.shape !== "free", get: () => S.fliph, set: (v) => { set({ fliph: v }); say(v ? "Horizontal scale flipped: it starts from the right." : "Horizontal scale starts from the left."); } },
+        { t: "switch", label: "Flip the vertical edges (F)", when: () => S.shape === "frame" || S.shape === "v", get: () => S.flipv, set: (v) => { set({ flipv: v }); say(v ? "Vertical scale flipped: it starts from the top." : "Vertical scale starts from the bottom."); } },
         { t: "acts", opts: [["1 ÷ Φ", () => set({ unit: S.unit - 1 }), "Move the 1 down the scale"], ["1 × Φ", () => set({ unit: S.unit + 1 }), "Move the 1 up the scale"]] },
         { t: "note", text: "Slide the blue 1 along the top or left edge and the labels step along … φ², φ, 1, Φ, Φ², Φ³ … With the frame or the 1 focused, [ and ] step it. Flip starts the smallest marks from the other end (the right of a horizontal edge, the top of a vertical one), each direction on its own, and the 1 slides from there. The small arrow beside the 1 points the way the marks grow." } ] },
       { id: "size", name: "Size and screen", sym: "φ", items: [
         { t: "read", lines: readLines },
         { t: "note", text: "A CSS pixel is not a fixed length. Browser zoom and the screen's pixel density change it; the device pixels per CSS pixel above is what this window sees. Ratios between marks do not change." },
-        { t: "chips", label: "Shape", opts: [["frame", "Golden rectangle"], ["h", "Horizontal strip"], ["v", "Vertical strip"]], get: () => S.shape, set: (v) => set({ shape: v }) },
+        { t: "chips", label: "Shape", opts: [["frame", "Golden rectangle"], ["h", "Horizontal strip"], ["v", "Vertical strip"], ["free", "Free strip (any angle)"]], get: () => S.shape, set: (v) => set({ shape: v }) },
         { t: "switch", label: "Free corners (Shift does the same)", when: () => S.shape === "frame", get: () => S.free, set: (v) => set({ free: v }) },
+        { t: "note", when: () => S.shape === "free", text: "Pull either end of the strip anywhere and the strip lies at any angle; Shift snaps the angle to 15° steps. Move it by its body or the arrow keys. Shift while pulling an end of a flat or upright strip frees it the same way. The golden figures turn with it." },
         { t: "chips", label: "Toolbar lies", when: () => S.shape !== "frame" && S.tdet, opts: [["auto", "With the strip"], ["h", "As a row"], ["v", "As a column"]], get: () => S.tori, set: (v) => set({ tori: v }) },
         { t: "acts", when: () => S.shape === "frame" && !!(S.rx || S.ry), opts: [["Put the toolbar back in its place", () => { set({ rx: 0, ry: 0 }); say("Toolbar back in its place."); }, "Put the frame's toolbar back in its place"]] },
         { t: "acts", when: () => S.shape !== "frame" && S.tdet, opts: [["Dock the toolbar at the strip's end", () => { set({ tdet: false, tx: 0, ty: 0, tori: "auto" }); say("Toolbar docked at the strip's end."); }, "Put the toolbar back at the end of the strip"]] },
@@ -749,11 +833,15 @@
     function toggleStrip() { set(S.shape === "frame" ? { shape: "h" } : { shape: "frame" }); }
     // I22: a grip at the head of a strip's toolbar. Drag it to move the strip; click it (or Enter) to turn the strip between lying and
     // standing; Shift and the arrow keys move it by 10 px. The strip keeps its start and its length.
-    function turnStrip() { if (S.shape === "frame") return; set({ shape: S.shape === "h" ? "v" : "h" }); say(S.shape === "h" ? "Strip lying horizontal." : "Strip standing vertical."); }
+    function turnStrip() {
+      if (S.shape === "frame") return;
+      if (S.shape === "free") { const e = ends(), to = Math.abs(Math.cos(e.th)) >= Math.abs(Math.sin(e.th)) ? "h" : "v"; set({ shape: to }); say(to === "h" ? "Strip levelled: lying horizontal." : "Strip levelled: standing vertical."); return; }
+      set({ shape: S.shape === "h" ? "v" : "h" }); say(S.shape === "h" ? "Strip lying horizontal." : "Strip standing vertical.");
+    }
     // The grip also frees the toolbar from the strip's end: drag it anywhere (tdet, tx, ty), so the strip can run the whole screen. The strip
     // itself is moved by its body. "Dock the toolbar" in the Size menu puts the toolbar back at the end.
     const grip = { id: "grip", icon: "grip", run: turnStrip, grip: true, stripRail: true,
-      get name() { return (S.shape === "v" ? "Grip: drag to move the toolbar, click to lay the strip flat" : "Grip: drag to move the toolbar, click to stand the strip upright") + (S.tdet ? "; the Size menu docks it again" : ""); } };
+      get name() { return (S.shape === "free" ? "Grip: drag to move the toolbar, click to level the strip" : S.shape === "v" ? "Grip: drag to move the toolbar, click to lay the strip flat" : "Grip: drag to move the toolbar, click to stand the strip upright") + (S.tdet ? "; the Size menu docks it again" : ""); } };
     // D10: the same grip at the head of the frame's toolbar moves the toolbar by itself, so it can be put out of the way of the ruler; click it
     // (or Enter) to put the toolbar back in its place; Shift and the arrow keys move it by 10 px. rx and ry keep the offset (fractions of the stage).
     const railGrip = { id: "fgrip", icon: "grip", grip: true, rail: true,
@@ -913,6 +1001,14 @@
         const horiz = S.shape === "h", st = railStrip.el.style, per = Math.ceil(nStrip / l.L);
         const rr = l.rhoriz, rw = rr ? l.rail : l.L * c, rh = rr ? l.L * c : l.rail;
         let px = horiz ? f.x + f.w + GAP : (l.L === 1 ? f.x + (STRIP - c) / 2 : f.x), py = horiz ? (l.L === 1 ? f.y + (STRIP - c) / 2 : f.y) : f.y + f.h + GAP;
+        if (S.shape === "free") {   // beyond the end it points to, else beyond the other end, else beside the strip's middle; always inside the container
+          const e = f.ends, ux = Math.cos(e.th), uy = Math.sin(e.th), nx = -uy, ny = ux, mx = (e.L[0] + e.R[0]) / 2, my = (e.L[1] + e.R[1]) / 2;
+          const along = (Math.abs(ux) * rw + Math.abs(uy) * rh) / 2, across = (Math.abs(nx) * rw + Math.abs(ny) * rh) / 2, off = STRIP / 2 + PAD + across;
+          const cands = [[e.R[0] + ux * (GAP + along), e.R[1] + uy * (GAP + along)], [e.L[0] - ux * (GAP + along), e.L[1] - uy * (GAP + along)], [mx + nx * off, my + ny * off], [mx - nx * off, my - ny * off]]
+            .map((q) => [q[0] - rw / 2, q[1] - rh / 2]);
+          const inside = (q) => q[0] >= MARGIN && q[1] >= MARGIN && q[0] + rw <= W - MARGIN && q[1] + rh <= H - MARGIN, q = cands.find(inside) || cands[0];
+          px = clamp(q[0], MARGIN, Math.max(MARGIN, W - MARGIN - rw)); py = clamp(q[1], MARGIN, Math.max(MARGIN, H - MARGIN - rh));
+        }
         if (S.tdet) {          // dragged away: it keeps its own place, inside the container
           px = clamp(S.tx * W, MARGIN, Math.max(MARGIN, W - MARGIN - rw)); py = clamp(S.ty * H, MARGIN, Math.max(MARGIN, H - MARGIN - rh));
           if (railSet) { S.tx = px / W; S.ty = py / H; }
@@ -949,7 +1045,14 @@
     // ---------- public ----------
     function get() { return Object.assign({}, S); }
     function commit() { if (o.onCommit) o.onCommit(get()); }
-    function set(part, quiet) { Object.assign(S, pick(part)); if ("fliph" in part || "flipv" in part) for (const k in edgeAt) delete edgeAt[k]; render(); if (!quiet) commit(); }
+    function set(part, quiet) {
+      // a change of shape carries the strip's place with it: into a free strip from its two ends, out of one from where its start was
+      const to = part && typeof part.shape === "string" ? pick({ shape: part.shape }).shape : undefined;
+      if (to && to !== S.shape && !("bx" in part)) {
+        if (to === "free") Object.assign(S, freeEnds());
+        else if (S.shape === "free") Object.assign(S, fromFree(to));
+      }
+      Object.assign(S, pick(part)); if ("fliph" in part || "flipv" in part) for (const k in edgeAt) delete edgeAt[k]; render(); if (!quiet) commit(); }
     function hide() { if (!shown) return; closeMenu(false); drag = null; shown = false; host.hidden = true; pin(); if (o.onHide) o.onHide(); }
     function show(focus) { const was = !shown; shown = true; host.hidden = false; pin(); render(); if (focus) g.focus({ preventScroll: true }); if (was && o.onShow) o.onShow(); }
     // a copy of the drawing with its colors written in, for a loupe outside the shadow root
@@ -971,6 +1074,13 @@
       host, get, set, render, show, hide, snapshot, destroy, refreshTools: refreshUI, toggleStrip, field: () => field(frame()),
       figureTools: () => figTools.map((t) => ({ id: t.id, name: t.name, svg: ICON[t.icon], on: t.on, items: t.items })),
       frame, unitPx: () => unitPx(frame()),
+      // is a point (container px) on the frame or strip, within pad px; a free strip is tested in its own turned frame
+      contains: (x, y, pad) => {
+        const f = frame(), d = pad || 0;
+        if (S.shape !== "free") return x >= f.x - d && y >= f.y - d && x <= f.x + f.w + d && y <= f.y + f.h + d;
+        const e = f.ends, c = Math.cos(e.th), s = Math.sin(e.th), lx = (x - e.L[0]) * c + (y - e.L[1]) * s, ly = -(x - e.L[0]) * s + (y - e.L[1]) * c;
+        return lx >= -d && lx <= e.len + d && Math.abs(ly) <= STRIP / 2 + d;
+      },
       // what a measuring click may snap to, in the container's px: the frame's corners, edges, golden cut and marks, and the circles
       // which part of the overlay is under a point in client px: "ui" (toolbar or menu), a handle ("move", "one", "nw", "e", …) or null
       partAt: (x, y) => { const n = shown && shadow.elementFromPoint ? shadow.elementFromPoint(x, y) : null; return !n || n === host ? null : ui.contains(n) ? "ui" : (n.getAttribute && n.getAttribute("data-h")) || null; },
