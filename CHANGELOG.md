@@ -1,8 +1,12 @@
 # Changelog
 
-Phi Checker · Golden Calipers. Versions: the page and the release share the tag (`v1.2`); the extension's manifest says `1.2`, the desktop app `1.2.0`.
+Phi Checker · Golden Calipers. Versions: the page and the release share the tag (`v1.3`); the extension's manifest says `1.3`, the desktop app `1.3.0`.
 
 ## Unreleased
+
+## 1.3 (December 17, 2026)
+
+Notes for the GitHub release: [docs/release-notes/v1.3.md](docs/release-notes/v1.3.md).
 
 - **Flip the scale**: the Powers of φ menu has **Flip the horizontal edges** and **Flip the vertical edges** switches (and the F key on the frame or a toolbar: a strip flips its own direction, a frame both) that start each edge's marks from its other end: the smallest marks from the right of a horizontal edge or the top of a vertical one, instead of the left or bottom. The blue 1 slides, and its arrow keys step, from the flipped end; the mark reader names the end it counts from. New state keys `fliph` and `flipv`; the demo's Reset clears them.
 - A small **arrow beside the 1**, just inside the edge, points the way the marks grow; the 1's spoken value says it too ("Larger marks lie toward the right").
