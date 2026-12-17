@@ -331,7 +331,7 @@ syncDock();
 // Start here: three steps above the tools. Hiding them is remembered in this browser only (localStorage), and the title stays so they can come back.
 {
   const box = $("start"), tg = $("start-toggle");
-  const show = (on) => { box.toggleAttribute("data-off", !on); tg.textContent = on ? "Hide the steps" : "Show the steps"; tg.setAttribute("aria-expanded", String(on)); };
+  const show = (on) => { box.toggleAttribute("data-off", !on); tg.textContent = on ? "Hide the steps" : "Show the steps"; };
   show(!store.get("startHidden", false));
   tg.addEventListener("click", () => { const on = box.hasAttribute("data-off"); show(on); store.set("startHidden", !on); });
   $("start-reset").addEventListener("click", () => $("b-reset").click());

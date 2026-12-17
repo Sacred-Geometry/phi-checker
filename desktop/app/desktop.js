@@ -23,7 +23,7 @@
 
   // ---------- settings: the frame as it was left, and the measuring and magnifier choices ----------
   let saved = {}, firstRun = false;
-  try { firstRun = localStorage.getItem(KEY) === null; saved = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { saved = {}; }
+  try { const raw = localStorage.getItem(KEY); firstRun = raw === null; saved = JSON.parse(raw || "{}") || {}; } catch (e) { saved = {}; }
   const P = { zoom: MG.ZOOMS.indexOf(saved.zoom) >= 0 ? saved.zoom : 3, at: saved.at === "on" ? "on" : "off", mode: saved.mode === "angle" ? "angle" : "points", guides: saved.guides !== false, refs: !!saved.refs };
   let saveTimer = 0;
   function keep() {
