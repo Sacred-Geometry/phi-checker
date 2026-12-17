@@ -7,9 +7,10 @@ const store = { get(k, d) { try { const v = localStorage.getItem("phiChecker." +
 
 // ---------- ladder ----------
 {
-  // bars on a log scale: each rung is one equal step longer, a factor of Φ
+  // bars to scale: a bar's length is its value (linear), so each rung is Φ times the one below it and the 1 bar is the unit
   const lo = -4, hi = 4, rows = []; for (let n = hi; n >= lo; n--) rows.push(C.power(n));
-  $("ladder").innerHTML = rows.map((p) => `<div class="rung${p.n === 0 ? " one" : ""}"><span class="p">${p.label}</span><span class="t" style="width:${((p.n - lo + 1) / (hi - lo + 1) * 100).toFixed(2)}%"></span><span class="x">${p.text}</span><span class="d num">${p.value.toFixed(10)}</span></div>`).join("");
+  const top = C.value(hi);
+  $("ladder").innerHTML = rows.map((p) => `<div class="rung${p.n === 0 ? " one" : ""}"><span class="p">${p.label}</span><span class="t" style="width:${(p.value / top * 100).toFixed(4)}%"></span><span class="x">${p.text}</span><span class="d num">${p.value.toFixed(10)}</span></div>`).join("");
 }
 
 // ---------- features ----------

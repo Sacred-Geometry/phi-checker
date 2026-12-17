@@ -2,6 +2,11 @@
 
 Phi Checker · Golden Calipers. Versions: the page and the release share the tag (`v1.2`); the extension's manifest says `1.2`, the desktop app `1.2.0`.
 
+## Unreleased
+
+- The bars in "One scale, stepping by Φ" are now drawn to scale: a bar's length is its value, so Φ is 1.618 times the 1 bar and each rung is Φ times the one below. They were spaced in equal steps from a shifted baseline (Φ looked 1.2 times the 1), which was not a true log scale either; the text no longer says "log scale".
+- The offline cache is `phi-checker-v10`.
+
 ## 1.2 (December 16, 2026)
 
 Notes for the GitHub release: [docs/release-notes/v1.2.md](docs/release-notes/v1.2.md).
