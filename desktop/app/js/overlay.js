@@ -20,7 +20,7 @@
   const { PHI, phi } = C;
   const NS = "http://www.w3.org/2000/svg";
 
-  const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 60, ext: false, more: false, flip: false, free: false, rx: 0, ry: 0, tbx: false, tdet: false, tx: 0, ty: 0, tori: "auto",
+  const DEFAULTS = Object.freeze({ x: 0.13, y: 0.13, w: 0.74, h: 0, unit: 0, shape: "frame", op: 60, ext: false, more: false, fliph: false, flipv: false, free: false, rx: 0, ry: 0, tbx: false, tdet: false, tx: 0, ty: 0, tori: "auto",
     circles: false, rout: 3, rin: 4, tri: false, tkind: "tri", tdepth: 6, spiral: false, skind: "arcs", mirror: false, pent: false, pkind: "both", pdepth: 2, gangle: false, grot: 0, gat: "center", gkind: "both", gmirror: false, glab: true });
   // the values a state key may take, besides its type
   const ENUM = { shape: ["frame", "h", "v"], tori: ["auto", "h", "v"], tkind: ["tri", "gnomon"], skind: ["arcs", "log", "both"], pkind: ["both", "pentagon", "star"], gat: ["center", "nw", "ne", "se", "sw"], gkind: ["golden", "both"] };
@@ -52,6 +52,7 @@
 .ov-tick.one{stroke:var(--pc-one);stroke-width:2}
 .ov-labs{pointer-events:none}
 .ov-lead{stroke:var(--pc-one);stroke-width:1}
+.ov-dir{fill:none;stroke:var(--pc-one);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.85;pointer-events:none}
 .ov-lab{font:600 13px var(--pc-serif);fill:var(--pc-gold2);paint-order:stroke;stroke:var(--pc-surface);stroke-width:3px;stroke-linejoin:round}
 .ov-lab.one{fill:var(--pc-one)}
 .ov-ext{stroke:var(--pc-gold);stroke-width:.75;stroke-dasharray:3 4;opacity:.8}
@@ -145,6 +146,8 @@
 
   function el(tag, a, parent) { const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (parent) parent.appendChild(n); return n; }
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  // Flip: fliph starts the scale on the horizontal edges from the right, flipv on the vertical edges from the top
+  const flipOn = (S, ax) => (ax === "x" ? S.fliph : S.flipv);
   function pick(s) {
     const o = {}; if (s) for (const k in DEFAULTS) if (k in s && typeof s[k] === typeof DEFAULTS[k]) o[k] = s[k];
     for (const k in ENUM) if (k in o && !ENUM[k].includes(o[k])) delete o[k];
@@ -356,8 +359,9 @@
 
     // marks along a side: from (x0, y0) in direction (dx, dy), edge length len, outward normal (nx, ny); id and name say which edge
     function sideMarks(x0, y0, dx, dy, len, nx, ny, u, handle, id, name) {
-      // Flip: the scale starts from the other end of the edge and runs back the way it came (the smallest marks nearest that end)
-      if (S.flip) { x0 += dx * len; y0 += dy * len; dx = -dx; dy = -dy; }
+      // Flip: the scale starts from the other end of the edge and runs back the way it came (the smallest marks nearest that end);
+      // fliph does this to the horizontal edges, flipv to the vertical ones
+      if (dx ? S.fliph : S.flipv) { x0 += dx * len; y0 += dy * len; dx = -dx; dy = -dy; }
       const from = dx > 0 ? "left" : dx < 0 ? "right" : dy > 0 ? "top" : "bottom";
       const lo = S.more ? UNIT_MIN : -2, hi = S.more ? UNIT_MAX : 1;
       const list = C.marks(u, len, lo, hi, MINMARK);
@@ -384,25 +388,31 @@
         const tx = el("text", { x: px + nx * lo9, y: py + ny * lo9 + 4, "text-anchor": nx < 0 ? "end" : nx > 0 ? "start" : "middle", class: "ov-lab" + (one ? " one" : "") }, lg);
         tx.textContent = m.label;
         if (one && handle) {
-          const ax = dy ? "y" : "x";
+          const ax = dy ? "y" : "x", way = dx > 0 ? "right" : dx < 0 ? "left" : dy > 0 ? "down" : "up";
+          // a small arrow just inside the edge, beside the 1, points the way the marks grow (away from where the scale starts)
+          { const cx = px - nx * 15, cy = py - ny * 15, qx = -dy, qy = dx;
+            el("path", { d: "M" + n2(cx - dx * 3 + qx * 3.5) + " " + n2(cy - dy * 3 + qy * 3.5) + "L" + n2(cx + dx * 4) + " " + n2(cy + dy * 4) + "L" + n2(cx - dx * 3 - qx * 3.5) + " " + n2(cy - dy * 3 - qy * 3.5), class: "ov-dir" }, g); }
           // I14: within reach of a corner handle the 1's handle steps out from the edge on a short lead, so both stay reachable
           if (near) { el("line", { x1: px, y1: py, x2: px + nx * 16, y2: py + ny * 16, class: "ov-lead" }, g); }
           const hx = near ? px + nx * 16 : px, hy = near ? py + ny * 16 : py;
           if (coarse()) el("circle", { cx: hx, cy: hy, r: 22, class: "ov-hit", "data-h": "one", "data-ax": ax }, g);   // a finger-sized target (I12)
           const hd = el("circle", { cx: hx, cy: hy, r: 7, class: "ov-one" + (dy ? " v" : ""), "data-h": "one", "data-ax": ax, tabindex: "0", role: "slider",
             "aria-label": "The 1 mark, " + (dy ? "left" : "top") + " edge", "aria-orientation": dy ? "vertical" : "horizontal",
-            "aria-valuemin": unitRange(frame())[0], "aria-valuemax": unitRange(frame())[1], "aria-valuenow": S.unit, "aria-valuetext": "1 at " + C.spoken(S.unit) + ", " + u.toFixed(1) + " px. [ and ] or the arrow keys step it." }, g);
+            "aria-valuemin": unitRange(frame())[0], "aria-valuemax": unitRange(frame())[1], "aria-valuenow": S.unit, "aria-valuetext": "1 at " + C.spoken(S.unit) + ", " + u.toFixed(1) + " px. Larger marks lie toward the " + way + ". [ and ] or the arrow keys step it." }, g);
           if (refocus === ax) { refocus = null; hd.focus({ preventScroll: true }); }
         }
       }
       if (!reads.length) return;
       // the edge's reader: one tab stop per edge; the arrows step through its marks, showing each one's text and speaking it
       const eg = el("g", { class: "ov-eg", tabindex: "0", role: "group", "aria-roledescription": "mark reader", "data-edge": id,
-        "aria-label": "Marks on the " + name + " edge: " + list.map((m) => m.label).join(", ") + ". Arrow keys step through them and read each." }, g);
+        "aria-label": "Marks on the " + name + " edge: " + list.map((m) => m.label).join(", ") + ". Arrow keys step through them, starting from the " + from + " end, and read each." }, g);
       el("line", { x1: x0, y1: y0, x2: x0 + dx * len, y2: y0 + dy * len, class: "ov-egl" }, eg);
       eg.addEventListener("keydown", (e) => {
         if (e.altKey || e.ctrlKey || e.metaKey) return;
-        const k = e.key, fwd = k === "ArrowRight" || k === "ArrowDown", back = k === "ArrowLeft" || k === "ArrowUp";
+        // the arrows follow the screen: the one pointing along the edge from its start goes to the next mark, the opposite one back
+        // (on a horizontal edge Up and Down step too, Down onward; on a vertical edge Left and Right, Right onward)
+        const k = e.key, ahead = dx ? (dx > 0 ? "ArrowRight" : "ArrowLeft") : (dy > 0 ? "ArrowDown" : "ArrowUp"), behind = dx ? (dx > 0 ? "ArrowLeft" : "ArrowRight") : (dy > 0 ? "ArrowUp" : "ArrowDown");
+        const fwd = k === ahead || (dx ? k === "ArrowDown" : k === "ArrowRight"), back = k === behind || (dx ? k === "ArrowUp" : k === "ArrowLeft");
         if (!(fwd || back || k === "Home" || k === "End")) return;
         e.preventDefault(); e.stopPropagation();
         let i = edgeAt[id] === undefined ? -1 : edgeAt[id];
@@ -564,7 +574,7 @@
         }
       } else if (drag.h === "move") { S.x = (f.x + dx) / W; S.y = (f.y + dy) / H; keepIn(); }
       else if (drag.h === "one") {
-        const t = drag.ax === "x" ? (S.flip ? f.x + f.w - p[0] : p[0] - f.x) : (S.flip ? p[1] - f.y : f.y + f.h - p[1]);
+        const t = drag.ax === "x" ? (S.fliph ? f.x + f.w - p[0] : p[0] - f.x) : (S.flipv ? p[1] - f.y : f.y + f.h - p[1]);
         ghost = p;
         const base = unitPx(f) / C.value(S.unit);
         const r = unitRange(f); S.unit = clamp(Math.round(Math.log(Math.max(4, t) / base) / Math.log(PHI)), r[0], r[1]);
@@ -584,6 +594,13 @@
     svg.addEventListener("pointerup", end); svg.addEventListener("pointercancel", end);
     svg.addEventListener("lostpointercapture", end);
 
+    // F: flip the scale on the axes this shape measures along: a strip's own, a frame's both (all flipped back if any is)
+    function flipScale() {
+      const axes = S.shape === "h" ? ["fliph"] : S.shape === "v" ? ["flipv"] : ["fliph", "flipv"], on = !axes.some((k) => S[k]);
+      for (const k of axes) S[k] = on;
+      for (const k in edgeAt) delete edgeAt[k];   // the readers count marks from the other end now
+      say(on ? "Scale flipped." : "Scale back to its first direction.");
+    }
     // ---------- keyboard (when the frame has focus) ----------
     g.addEventListener("blur", () => { if (edgeSel) { edgeSel = null; const m = g.querySelector(".ov-pulling"); if (m) m.remove(); } });
     g.addEventListener("keydown", (e) => {
@@ -592,7 +609,7 @@
       const onOne = e.target && e.target.getAttribute && e.target.getAttribute("data-h") === "one";
       if (onOne && (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown" || k === "Home" || k === "End")) {
         // on the 1 mark itself the arrows slide it: toward the far end of the edge (from where the scale starts) raises the power
-        const ax = e.target.getAttribute("data-ax"), rg = unitRange(frame()), fl = S.flip;
+        const ax = e.target.getAttribute("data-ax"), rg = unitRange(frame()), fl = flipOn(S, ax);
         const up = ax === "x" ? k === (fl ? "ArrowLeft" : "ArrowRight") : k === (fl ? "ArrowDown" : "ArrowUp");
         const down = ax === "x" ? k === (fl ? "ArrowRight" : "ArrowLeft") : k === (fl ? "ArrowUp" : "ArrowDown");
         S.unit = k === "Home" ? rg[0] : k === "End" ? rg[1] : clamp(S.unit + (up ? 1 : down ? -1 : 0), rg[0], rg[1]);
@@ -628,7 +645,7 @@
       else if (k === "+" || k === "=") { S.w *= 1.03; if (S.h) S.h *= 1.03; } else if (k === "-" || k === "_") { S.w /= 1.03; if (S.h) S.h /= 1.03; }
       else if (k === "[") S.unit = Math.max(UNIT_MIN, S.unit - 1); else if (k === "]") S.unit = Math.min(UNIT_MAX, S.unit + 1);
       else if (k === "m" || k === "M") toggleStrip();
-      else if (k === "f" || k === "F") { S.flip = !S.flip; say(S.flip ? "Scale flipped." : "Scale back to its first direction."); }
+      else if (k === "f" || k === "F") flipScale();
       else if (k === "Escape") { e.preventDefault(); e.stopPropagation(); hide(); return; }
       else hit = false;
       if (hit) { e.preventDefault(); e.stopPropagation(); keepIn(); render(); commit(); }
@@ -706,9 +723,10 @@
     const tools = [
       { id: "powers", name: "Powers of φ", sym: "Φ", items: [
         { t: "switch", label: "Show more steps", get: () => S.more, set: (v) => set({ more: v }) },
-        { t: "switch", label: "Flip the scale (F)", get: () => S.flip, set: (v) => { set({ flip: v }); say(v ? "Scale flipped." : "Scale back to its first direction."); } },
+        { t: "switch", label: "Flip the horizontal edges (F)", when: () => S.shape !== "v", get: () => S.fliph, set: (v) => { set({ fliph: v }); say(v ? "Horizontal scale flipped: it starts from the right." : "Horizontal scale starts from the left."); } },
+        { t: "switch", label: "Flip the vertical edges (F)", when: () => S.shape !== "h", get: () => S.flipv, set: (v) => { set({ flipv: v }); say(v ? "Vertical scale flipped: it starts from the top." : "Vertical scale starts from the bottom."); } },
         { t: "acts", opts: [["1 ÷ Φ", () => set({ unit: S.unit - 1 }), "Move the 1 down the scale"], ["1 × Φ", () => set({ unit: S.unit + 1 }), "Move the 1 up the scale"]] },
-        { t: "note", text: "Slide the blue 1 along the top or left edge and the labels step along … φ², φ, 1, Φ, Φ², Φ³ … With the frame or the 1 focused, [ and ] step it. Flip starts the smallest marks from the other end of each edge (the right of a horizontal edge, the top of a vertical one), and the 1 slides from there." } ] },
+        { t: "note", text: "Slide the blue 1 along the top or left edge and the labels step along … φ², φ, 1, Φ, Φ², Φ³ … With the frame or the 1 focused, [ and ] step it. Flip starts the smallest marks from the other end (the right of a horizontal edge, the top of a vertical one), each direction on its own, and the 1 slides from there. The small arrow beside the 1 points the way the marks grow." } ] },
       { id: "size", name: "Size and screen", sym: "φ", items: [
         { t: "read", lines: readLines },
         { t: "note", text: "A CSS pixel is not a fixed length. Browser zoom and the screen's pixel density change it; the device pixels per CSS pixel above is what this window sees. Ratios between marks do not change." },
@@ -836,7 +854,7 @@
         if (j >= 0) { e.preventDefault(); e.stopPropagation(); btns[j].b.focus({ preventScroll: true }); }
         else if (k === "Escape") { e.preventDefault(); e.stopPropagation(); if (menuOpen) closeMenu(true); else hide(); }
         else if (k === "m" || k === "M") { e.preventDefault(); e.stopPropagation(); toggleStrip(); }
-        else if (k === "f" || k === "F") { e.preventDefault(); e.stopPropagation(); S.flip = !S.flip; say(S.flip ? "Scale flipped." : "Scale back to its first direction."); render(); commit(); }
+        else if (k === "f" || k === "F") { e.preventDefault(); e.stopPropagation(); flipScale(); render(); commit(); }
       });
       ui.appendChild(r);
       return { el: r, btns };
@@ -931,7 +949,7 @@
     // ---------- public ----------
     function get() { return Object.assign({}, S); }
     function commit() { if (o.onCommit) o.onCommit(get()); }
-    function set(part, quiet) { Object.assign(S, pick(part)); render(); if (!quiet) commit(); }
+    function set(part, quiet) { Object.assign(S, pick(part)); if ("fliph" in part || "flipv" in part) for (const k in edgeAt) delete edgeAt[k]; render(); if (!quiet) commit(); }
     function hide() { if (!shown) return; closeMenu(false); drag = null; shown = false; host.hidden = true; pin(); if (o.onHide) o.onHide(); }
     function show(focus) { const was = !shown; shown = true; host.hidden = false; pin(); render(); if (focus) g.focus({ preventScroll: true }); if (was && o.onShow) o.onShow(); }
     // a copy of the drawing with its colors written in, for a loupe outside the shadow root
