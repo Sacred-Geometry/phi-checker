@@ -3,7 +3,7 @@
   --serif:"Iowan Old Style","Palatino Linotype",Palatino,"URW Palladio L",P052,"Book Antiqua",Georgia,serif;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
   --bg:#f7f3ea;--surface:#fffdf8;--ink:#1f1c17;--soft:#3b362e;--muted:#6b6357;--line:#e2dacb;
-  --gold:#a8741a;--gold2:#835809;--goldsoft:rgba(168,116,26,.14);--ongold:#11100e;--accent:#2c6694;--parta:#2f6db3;
+  --gold:#a8741a;--gold2:#835809;--goldsoft:rgba(168,116,26,.14);--ongold:#11100e;--accent:#2c6694;--parta:#2f6db3;--one:14.59%;
   --violet:#7a4fb0;--teal:#1f7a74;--stone:#e9e1d0;--stone2:#d8ccb4;--sky:#efe8da;
   --shadow:0 1px 2px rgba(60,45,20,.06),0 8px 28px rgba(60,45,20,.07);--r:14px;
   color-scheme:light dark;
@@ -158,7 +158,9 @@ dl.defs dd .num{color:var(--ink)}
 .rung{display:grid;grid-template-columns:4.2rem minmax(0,1fr) 7.8rem 8.6rem;gap:.8rem;align-items:center;font-size:.92rem}
 .rung .p{font:500 1.15rem/1 var(--serif);color:var(--gold2);text-align:right}
 .rung.one .p{color:var(--parta)}
-.rung .t{height:12px;border-radius:2px;background:linear-gradient(90deg,var(--gold),color-mix(in srgb,var(--gold) 55%,var(--surface)))}
+.rung .tr{position:relative;height:12px}
+.rung .tr::after{content:"";position:absolute;left:var(--one);top:-3px;bottom:-3px;width:1px;background:var(--parta);opacity:.55;pointer-events:none}
+.rung .t{display:block;height:12px;border-radius:2px;background:linear-gradient(90deg,var(--gold),color-mix(in srgb,var(--gold) 55%,var(--surface)))}
 .rung.one .t{background:var(--parta)}
 .rung .x{color:var(--soft)}
 .rung .d{text-align:right;color:var(--ink)}
