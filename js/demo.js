@@ -328,6 +328,14 @@ const syncShape = () => { const sh = ov.get().shape; shapeBtns.forEach((b) => b.
 shapeBtns.forEach((b) => b.addEventListener("click", () => { ov.set({ shape: b.dataset.shape }); syncShape(); }));
 syncShape();
 syncDock();
+// Start here: three steps above the tools. Hiding them is remembered in this browser only (localStorage), and the title stays so they can come back.
+{
+  const box = $("start"), tg = $("start-toggle");
+  const show = (on) => { box.toggleAttribute("data-off", !on); tg.textContent = on ? "Hide the steps" : "Show the steps"; };
+  show(!store.get("startHidden", false));
+  tg.addEventListener("click", () => { const on = box.hasAttribute("data-off"); show(on); store.set("startHidden", !on); });
+  $("start-reset").addEventListener("click", () => $("b-reset").click());
+}
 $("b-reset").addEventListener("click", () => {
   $("o-more").checked = false; $("o-ext").checked = false; $("o-free").checked = false; opShow(PhiOverlay.DEFAULTS.op);
   Object.assign(P, PAGE_DEF); lp.setZoom(P.zoom, true); lp.setAt(P.at); $("m-ga").checked = P.guides; $("m-refs").checked = P.refs; setMode(P.mode, true);

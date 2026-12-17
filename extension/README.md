@@ -26,6 +26,8 @@ A temporary add-on is removed when Firefox closes.
 
 ## Use
 
+**Start here:** (1) place the frame: drag it over what you want to measure and pull a corner or an edge to size it; (2) slide the 1: drag the blue **1** along the top or left edge, and the marks re-label … φ², φ, 1, Φ, Φ² … so you read each length against it; (3) measure: press Click to measure, click two points, press Measure, and read the length as a ratio to the 1, the nearest power of Φ and the gap from it in percent. The demo page has the same three steps with a short clip.
+
 - Click the Phi Checker button, or press **Alt+Shift+P**. Click or press again to hide it; **Esc** with the frame focused hides it too.
 - Drag the frame to move it; pull a corner or any edge to size it (Shift frees the golden shape; with the frame focused, **E** picks an edge and the arrow keys pull it). The frame's corner toolbar has a grip at its head (drag it to move the toolbar by itself, click it to put it back), then Size and screen, Click to measure, the Magnifier and Minimize. **M** turns the frame into a strip; a strip's toolbar starts with a grip: drag it to move the toolbar by itself, so the strip can run the full screen (the Size menu docks it again), click it (or press Enter) to stand the strip upright or lay it flat, Shift and the arrow keys move the toolbar. The frame's toolbar has a Show all tools button for every tool.
 - **Measure:** click points on the page. Clicks snap to the corners and edges of the elements under them and of the frame; Shift sets a free point. The panel gives each length, each ratio, the nearest power of Φ and each corner's angle against the golden angle; **Angle** measures a vertex and two arms. Points stay on the page when it scrolls.

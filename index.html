@@ -51,6 +51,25 @@
   </div>
 
   <div id="demo" class="inst" aria-label="Phi Checker demo">
+    <section class="start" id="start" aria-labelledby="start-t">
+      <div class="start-h">
+        <h2 id="start-t">Start here</h2>
+        <button type="button" class="chip" id="start-toggle" aria-controls="start-body">Hide the steps</button>
+      </div>
+      <div id="start-body">
+        <ol id="start-steps">
+          <li><b>Place the frame.</b> Drag it over the part of the drawing you want to measure. Pull a corner or an edge to size it.</li>
+          <li><b>Slide the 1, read the marks.</b> Drag the blue <b>1</b> along the top or left edge. The marks re-label … φ², φ, 1, Φ, Φ² … so each length reads against the unit you chose.</li>
+          <li><b>Measure.</b> Press <b>Click to measure</b> (the two-dots button), click two points, then press <b>Measure</b>. You read the length as a ratio to the 1, the nearest power of Φ and the gap from it in percent.</li>
+        </ol>
+        <p class="hint">Lost the frame? <button type="button" class="linkbtn" id="start-reset">Reset</button> puts it back. Each tool's name shows when you hover or focus its symbol.</p>
+        <details class="clip" id="clip">
+          <summary>Watch a short clip of the frame in use</summary>
+          <video id="clip-v" controls playsinline muted preload="none" poster="media/frame-in-use.jpg" aria-describedby="start-steps"><source src="media/frame-in-use.mp4" type="video/mp4">Your browser can't play this clip. The three steps above say the same.</video>
+          <p class="hint">No sound. The clip shows the three steps above, in order, recorded from this page. It stays on this site and is not kept for offline use; the steps are.</p>
+        </details>
+      </div>
+    </section>
     <div class="dock" id="dock" role="toolbar" aria-label="Phi Checker tools">
       <button type="button" class="sym" id="b-powers" aria-expanded="false" aria-controls="m-powers" aria-label="Powers of φ">Φ<span class="tip">Powers of φ</span></button>
       <button type="button" class="sym" id="b-look" aria-expanded="false" aria-controls="m-look" aria-label="Opacity and marks"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" opacity=".55"/></svg><span class="tip">Opacity and marks</span></button>
@@ -65,7 +84,7 @@
       <button type="button" class="sym" id="b-measure" aria-pressed="false" aria-label="Click to measure"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M6.7 16.6L17.3 7.4"/><path d="M5 3v4M3 5h4" stroke-linecap="round"/></g></svg><span class="tip">Click to measure</span></button>
       <button type="button" class="sym" id="b-loupe" aria-pressed="false" aria-expanded="false" aria-controls="m-loupe" aria-label="Magnifier"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6" stroke-linecap="round"/></g></svg><span class="tip">Magnifier</span></button>
       <span class="grow"></span>
-      <button type="button" class="sym" id="b-reset" aria-label="Reset the frame"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.1-5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 2.8v4.6h4.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="tip">Reset</span></button>
+      <button type="button" class="sym wide" id="b-reset" aria-label="Reset the frame"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.1-5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 2.8v4.6h4.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="lbl">Reset</span></button>
 
       <div class="menu" id="m-powers" hidden>
         <h3>Powers of φ</h3>

@@ -20,6 +20,8 @@ Signing needs a paid certificate on Windows and an Apple Developer account on ma
 
 ## Use
 
+**Start here:** (1) place the frame: drag it over what you want to measure and pull a corner or an edge to size it; (2) slide the 1: drag the blue **1** along the top or left edge, and the marks re-label … φ², φ, 1, Φ, Φ² … so you read each length against it; (3) measure: press Click to measure, click two points anywhere on the screen, press Measure, and read the length as a ratio to the 1, the nearest power of Φ and the gap from it in percent. The first time the app starts, a short note says the same.
+
 - **Alt+Shift+G** shows and hides the overlay (on the monitor the cursor is on). So does the tray icon (the menu bar on macOS); its menu also opens the privacy page in your browser (the app itself makes no request) and quits. The extension's Alt+Shift+P is left alone, so both can run.
 - Drag the frame to move it; pull a corner or any edge to size it (Shift frees the golden shape; **E** then the arrow keys pull an edge from the keyboard). The corner toolbar has a grip to move the toolbar by itself, then Size and screen, Click to measure, the Magnifier, Show all tools and Minimize. A strip's toolbar can be dragged away from the strip by its grip, so the strip can run the full screen. **M** turns the frame into a strip; the arrow keys move it; **Esc** hides it.
 - **Clicks go through** everywhere else: work in the apps underneath as usual. Click the frame again to bring the keys back to it.

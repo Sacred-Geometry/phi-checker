@@ -1,36 +1,20 @@
 # Handoff · Phi Checker (Stage 2)
-Updated Dec 16, 2026, after the outside audits by Grok and GPT (draft PR into `main`; the release audit was PR #19, merged).
+Updated Dec 17, 2026, after S22 (PR into `stage2`; `main` already carries v1.2 and is 19 commits ahead of `stage2`, so the PR shows those too).
 
 ## State
-The demo page runs the shared core in `js/`. `extension/` (Manifest V3, version 1.0) and `desktop/` (Tauri, version 1.0.0) run the same core files. The offline web app (`sw.js`, cache `phi-checker-v6`) and the privacy page are in place. The share card `og-image.png` (2400 × 1260, from `tools/og-image.html`) is linked from the page's meta tags and the README.
-`node tools/validate.mjs` passes: no outside requests, phi math recomputed, core copies match `js/`.
+The demo page runs the shared core in `js/`. `extension/` (Manifest V3, 1.2) and `desktop/` (Tauri, 1.2.0) run the same core files. Offline web app: `sw.js`, cache `phi-checker-v11`. `node tools/validate.mjs` passes (new section 10 checks Start here).
 
-## Outside audits (Grok, GPT; Dec 16)
-- Fixed: `sw.js` cleared every cache on the shared `sacred-geometry.github.io` origin; now only `phi-checker-*` (validator runs it on a simulated Cache Storage). Light-theme text on gold buttons and pressed chips was 4.06:1; now `#11100e` (4.69:1), checked by the validator.
-- `data/install.json` `released: false`: the download buttons open the release page and the page says v1.0 is being prepared. Set it to `true` right after publishing the release.
-- Wording: signing ("not yet signed with a trusted publisher identity"), precision, "you place it and read it yourself", the measure percent.
-- Dismissed: spiral arcs vs log spiral (already in the spiral menu); "Checking offline use…" (placeholder until the script runs).
-- To the ledger: S22 first-run guide; repo About section (settings writes are blocked from Code).
-
-## Release audit (after S16)
-- Actions pinned to commit SHAs, `persist-credentials: false`, extension zip job write-scoped; both release workflows take their notes from `docs/release-notes/<tag>.md`; `CHANGELOG.md` added.
-- D9 decided (download WebView2 only if missing): privacy page, README and desktop/README say the installer, not the app, may fetch it once. I64: background.js logs start failures.
-- Before tagging: merge `stage2` into `main` (Pages serves `main`; privacy.html and og-image.png 404 there today).
-
-## S16
-- Versions: extension `1.0`, desktop `1.0.0`. Tag `v1.0` after the merge into `stage2`.
-- I63: the desktop workflow names installers `phi-checker-windows-setup.exe`, `phi-checker-windows.msi`, `phi-checker-macos.dmg`, `phi-checker-linux.AppImage/.deb/.rpm`; the page's buttons use `data/install.json` `desktop`.
-- I65: extension options open IndexedDB without a fixed version; checked on an existing v1 and a v2 database.
-- I68: the desktop tray has a Privacy item (opens the privacy page in the system browser; the app makes no request).
-- Decisions: D8 unsigned desktop builds, explained in README; D9 WebView2 unchanged (download only if missing).
-- Audit: NVIDIA nemotron-3-ultra run. Taken: NUL-safe `find` in the desktop workflow. Dismissed: `r.result` in `onupgradeneeded` (valid; fresh profile tested); releases-page fallback on the desktop buttons (direct links 404 until the first release).
+## S22 · Start here
+- Demo page: a three-step "Start here" card above the tools (place the frame; slide the 1 and read the marks; Click to measure, two points, Measure: ratio to the 1, nearest power of Φ, percent gap). **Hide the steps** is remembered in `localStorage` (`phiChecker.startHidden`, in CONTRIBUTING); the label flips to "Show the steps" (no `aria-expanded`, on purpose).
+- Reset shows the word "Reset" beside its icon and has a link under the steps.
+- I73: `media/frame-in-use.mp4` (250 KB, silent) and its poster, recorded from the real page by `tools/record-clip.mjs` (Playwright and ffmpeg, run by hand). Loads only on play; only the poster is kept offline; `sw.js` leaves Range requests alone.
+- Same three lines in `extension/options.html`, both READMEs, and the desktop app's first-run note (`white-space: pre-line`, 20 s, click-through).
+- Audits (Nemotron ultra on the S22 diff; OpenRouter free): taken: read the desktop settings once, say what the clip shows and that it is online only. Dismissed: drop the `aria-expanded` (label flips instead), Range bypass "leaks" (same-origin), cache the mp4 (206 from cache needs its own handler), guard `b-reset` (static element), note card blocks the UI (it is `pointer-events: none`), `gripDrag` arithmetic (checked, correct). OpenRouter: 429s, then only a reasoning trace with no findings (I66 again).
 
 ## Known problems
-- I60: closed once this PR is merged: `v1.0` is published with the extension zip, the desktop installers and checksums (verified), and `released` is `true`. The stale tag `V.10` still needs deleting (owner).
-- I66: OpenRouter free models rate-limited on every try; re-run before release.
-- I67: install dialog not accepted in a real browser (not automatable).
-- Hub card and sister links on the other pages are in other repositories, not done.
-- Rust tray change not compiled here (the desktop check job compiles it on the PR).
+- Rust tray change and the desktop first-run note are not compiled or run here (the desktop check job compiles on the PR).
+- I67: install dialog not accepted in a real browser (not automatable). Hub card and sister links are in other repositories.
+- The extension has no Reset in its menus (Options has "Back to the defaults").
 
 ## Next
-S15 (owner): list the extension in the stores, using `docs/STORE-LISTING.md`. Then merge PR #18 into `stage2`, tag `v1.0`, publish the draft release, and re-run the OpenRouter audit (I66) before S17.
+S17 (Haiku · low): share card for the demo page on Golden Angle. Then S18 (owner): confirm the release and merge `stage2` and `main` so they agree.

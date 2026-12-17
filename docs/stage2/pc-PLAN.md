@@ -31,4 +31,5 @@ Mirrors the public steps in the owner's Stage 2 ledger. One Code step is one ses
 ## Phase 4 · Release
 - [~] S16 Release: share card, hub card and v1.0 (Haiku · low)
 - [ ] S17 Share card for the demo page on Golden Angle (Haiku · low)
+- [x] S22 Start here: first-run guide for the frame and measuring (Sonnet · medium)
 - [ ] S18 Confirm the release (owner)

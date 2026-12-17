@@ -22,8 +22,8 @@
   const vp = () => ({ W: doc.documentElement.clientWidth || innerWidth, H: doc.documentElement.clientHeight || innerHeight });
 
   // ---------- settings: the frame as it was left, and the measuring and magnifier choices ----------
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { saved = {}; }
+  let saved = {}, firstRun = false;
+  try { const raw = localStorage.getItem(KEY); firstRun = raw === null; saved = JSON.parse(raw || "{}") || {}; } catch (e) { saved = {}; }
   const P = { zoom: MG.ZOOMS.indexOf(saved.zoom) >= 0 ? saved.zoom : 3, at: saved.at === "on" ? "on" : "off", mode: saved.mode === "angle" ? "angle" : "points", guides: saved.guides !== false, refs: !!saved.refs };
   let saveTimer = 0;
   function keep() {
@@ -284,7 +284,9 @@
   addEventListener("resize", () => { ov.render(); drawMeasure(); if (lp.get().on) src.release(); });
 
   invoke("shortcut_text").then((s) => { if (s) shortcut = s; }).catch(() => {}).finally(() => {
-    tell("Phi Checker is on. Clicks outside the frame reach the apps underneath. " + shortcut + " or the tray icon shows and hides it.", 7000);
+    // the first run also says the three steps (the same as "Start here" on the page); later runs keep the one short line
+    if (firstRun) tell("Phi Checker is on. Start here:\n1. Place the frame: drag it over what you want to measure; pull a corner or an edge to size it.\n2. Slide the 1: drag the blue 1 along the top or left edge, and read the marks.\n3. Measure: Click to measure, click two points, then Measure.\n" + shortcut + " or the tray icon shows and hides it. Clicks outside the frame reach the apps underneath.", 20000);
+    else tell("Phi Checker is on. Clicks outside the frame reach the apps underneath. " + shortcut + " or the tray icon shows and hides it.", 7000);
   });
   counted(); syncModes(); drawMeasure();
   showAll();
