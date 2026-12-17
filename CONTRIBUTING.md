@@ -71,7 +71,7 @@ The extension's options are kept in the extension's own IndexedDB (database `phi
 - `js/install.js` (page only) registers the worker, shows the update notice when a new worker takes over, handles the browser's install prompt and reads `data/install.json`.
 - A dropped-in, pasted or chosen image replaces the temple in the demo (`pic` in `js/demo.js`). It is read through a local blob address and never stored or sent.
 - The share card `og-image.png` (2400 × 1260, the picture the links unfurl to) is drawn from `tools/og-image.html`: render it at that size with deviceScaleFactor 1, for example with the headless browser (`page.screenshot({ clip: { x: 0, y: 0, width: 2400, height: 1260 } })` after loading the file), and commit both.
-- Tag `v<extension version>` (it must match `extension/manifest.json`; for 1.2 the tag is `v1.2`, the manifest says `1.2`, and the desktop app is `1.2.0`): `.github/workflows/extension-release.yml` zips `extension/` and attaches `phi-checker-extension.zip`, the versioned zip and a checksum file to the draft release, next to the desktop installers.
+- Tag `v<extension version>` (it must match `extension/manifest.json`; for 1.3 the tag is `v1.3`, the manifest says `1.3`, and the desktop app is `1.3.0`): `.github/workflows/extension-release.yml` zips `extension/` and attaches `phi-checker-extension.zip`, the versioned zip and a checksum file to the draft release, next to the desktop installers.
 
 ## Uploading a zip
 

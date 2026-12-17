@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Phi Checker · Golden Calipers",
   "short_name": "Phi Checker",
-  "version": "1.2",
+  "version": "1.3",
   "description": "Measure anything on a web page in powers of the golden ratio: a golden frame, a sliding scale, measuring clicks and a magnifier.",
   "homepage_url": "https://sacred-geometry.github.io/phi-checker/",
   "permissions": ["activeTab", "scripting"],
