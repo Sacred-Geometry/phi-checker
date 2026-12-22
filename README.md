@@ -1,3 +1,5 @@
+<img src="favicon.svg" width="72" height="72" alt="">
+
 # Phi Checker · Golden Calipers
 
 An overlay that measures anything on screen in powers of the golden ratio, for design, architecture and any precision work. A golden frame, marked Φ and φ on all four edges, that you lay over a drawing, a photo, a web page or any app.

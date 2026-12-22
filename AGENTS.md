@@ -46,6 +46,7 @@ Part of the Sacred Geometry pages with [Golden Section](https://github.com/Sacre
 
 ## Ground rules
 
+- **Logo and tab icon (22 Dec 2026).** `favicon.svg`, `favicon.png` and `apple-touch-icon.png` are one drawing: the golden frame with its section mark drawn as Φ, on bronze. The page shows `favicon.svg` beside its name. All the Sacred Geometry logos are one family drawn by `tools/make-icons.py` in the golden-section repo (`python3 tools/make-icons.py phi-checker ../phi-checker`); change them there, not by hand. It also writes `icons/`, `extension/icons/` and `desktop/src-tauri/icons/`, so the web app, the extension and the desktop app carry the same mark; bump `CACHE` in `sw.js` after a change.
 - No build step. Static HTML, CSS and JavaScript served from the root of `main`. A library only if vendored into the repo (no CDN calls, unlike the other pages).
 - Content and exact values live in data files; document every data format in `CONTRIBUTING.md`.
 - Fast and readable on a 375 px phone and in dark mode; every control works from the keyboard.

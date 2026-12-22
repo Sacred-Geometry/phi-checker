@@ -31,7 +31,7 @@ h1,h2,h3{font-weight:500;line-height:1.1;margin:0;letter-spacing:-.01em}
 .eyebrow{font:600 .9rem/1.4 var(--sans);letter-spacing:.04em;color:var(--gold2);margin:0 0 .4rem}
 header.site{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;
   padding:.7rem max(4vw,16px);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);font-family:var(--sans)}
-.brand{font-weight:600;color:var(--ink);text-decoration:none;font-size:.95rem;white-space:nowrap}.brand span{color:var(--muted);font-weight:400}
+.brand{font-weight:600;color:var(--ink);text-decoration:none;font-size:.95rem;white-space:nowrap}.brand span{color:var(--muted);font-weight:400}.brand-mark{width:1.5rem;height:1.5rem;margin-right:.55rem;vertical-align:middle}
 header nav{display:flex;gap:clamp(.6rem,2vw,1.4rem);flex-wrap:wrap}
 header nav a{color:var(--muted);text-decoration:none;font-size:.9rem}header nav a:hover{color:var(--ink)}
 main>section{max-width:1280px;margin:0 auto;padding:clamp(2.2rem,5vw,4.2rem) max(4vw,16px)}
