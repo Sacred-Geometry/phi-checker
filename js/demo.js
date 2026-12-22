@@ -12,7 +12,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem("phiChecker." +
   // A hairline at the end of the 1 bar runs through every rung (--one), so each bar reads against the unit. The visible cells are
   // hidden from screen readers and each row carries one spoken line instead: the power, its value and how it compares with the 1.
   const top = C.value(hi), pct = (v) => (v / top * 100).toFixed(4) + "%";
-  const say = (p) => p.n === 0 ? "one, the unit: 1.0000000000" : C.spoken(p.n) + ": " + p.value.toFixed(10) + ", " + (p.n > 0 ? p.n + (p.n === 1 ? " step" : " steps") + " above the 1, each step Φ times longer" : -p.n + (p.n === -1 ? " step" : " steps") + " below the 1, each step φ times as long");
+  const say = (p) => p.n === 0 ? "one, the unit: 1.0000000000" : C.spoken(p.n) + ": " + p.value.toFixed(10) + ", " + (p.n > 0 ? p.n + (p.n === 1 ? " step" : " steps") + " above the 1, each step Φ times as long" : -p.n + (p.n === -1 ? " step" : " steps") + " below the 1, each step φ times as long");
   const lad = $("ladder");
   lad.style.setProperty("--one", pct(1));
   lad.setAttribute("role", "list");
@@ -47,7 +47,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem("phiChecker." +
       <line x1="${x0 + a}" y1="${y + 26}" x2="${x0 + L}" y2="${y + 26}" style="stroke:var(--gold2)" stroke-width="2.4"/>
       <text x="${x0 + a / 2}" y="${y + 6}" text-anchor="middle"  font-style="italic" font-weight="600" font-size="16" style="fill:var(--parta);font-family:var(--serif)">a</text>
       <text x="${x0 + a + b / 2}" y="${y + 6}" text-anchor="middle"  font-style="italic" font-weight="600" font-size="16" style="fill:var(--gold2);font-family:var(--serif)">b</text>`;
-    $("strip-out").textContent = "a = " + a.toFixed(1) + ", b = " + b.toFixed(1) + " units; a ÷ b = " + (a / b).toFixed(6) + " = Φ";
+    $("strip-out").textContent = "a = " + a.toFixed(1) + ", b = " + b.toFixed(1) + " units; a ÷ b = Φ ≈ " + (a / b).toFixed(6);
   };
   r.addEventListener("input", draw); draw();
 }
@@ -175,8 +175,7 @@ function readout(info) {
   const parts = [];
   if (s.shape === "frame") {
     const ratio = f.w / f.h, nr = C.nearest(ratio);
-    parts.push(`Frame <b>${f.w.toFixed(1)} × ${f.h.toFixed(1)}</b> px`, `ratio <b>${ratio.toFixed(6)}</b>`,
-      nr.n === 1 && Math.abs(nr.gap) < 1e-9 ? `= <b>Φ</b>` : `≈ ${nr.label} (${nr.gap >= 0 ? "+" : ""}${nr.gapPercent.toFixed(2)}%)`);
+    parts.push(`Frame <b>${f.w.toFixed(1)} × ${f.h.toFixed(1)}</b> px`, `ratio <b>${ratio.toFixed(6)}</b> ` + (Math.abs(nr.gap) < 1e-9 ? `= <b>${nr.label}</b>` : `≈ ${nr.label} (${nr.gap >= 0 ? "+" : "−"}${Math.abs(nr.gapPercent).toFixed(2)}%)`));
   } else parts.push(`Strip <b>${Math.max(f.w, f.h).toFixed(1)}</b> px long`, ...(s.shape === "free" ? [`at <b>${f.deg.toFixed(1)}°</b>`] : []));
   parts.push(s.unit === 0 ? `1 = <b>${u.toFixed(1)}</b> px` : `1 at <b>${C.label(s.unit)}</b> = <b>${u.toFixed(1)}</b> px`);
   // I1: a CSS pixel is not a fixed length; say what the tool sees
@@ -334,7 +333,8 @@ syncDock();
 {
   const box = $("start"), tg = $("start-toggle");
   const show = (on) => { box.toggleAttribute("data-off", !on); tg.textContent = on ? "Hide the steps" : "Show the steps"; };
-  show(!store.get("startHidden", false));
+  // on a phone the steps start folded, so the drawing is in reach at once; a choice made here before wins
+  show(!store.get("startHidden", !!(window.matchMedia && window.matchMedia("(max-width:600px)").matches)));
   tg.addEventListener("click", () => { const on = box.hasAttribute("data-off"); show(on); store.set("startHidden", !on); });
   $("start-reset").addEventListener("click", () => $("b-reset").click());
 }
@@ -400,7 +400,7 @@ function addPoint(q) {
 }
 function undo() { if (!pts.length) return; pts.pop(); counted(); drawMeasure(); if (shown) showResults(); }
 $("m-undo").addEventListener("click", undo);
-$("m-clear").addEventListener("click", () => { pts = []; shown = false; $("m-out").replaceChildren(); counted(); drawMeasure(); });
+$("m-clear").addEventListener("click", () => { pts = []; shown = false; $("m-out").replaceChildren(); $("m-text").hidden = true; counted(); drawMeasure(); });
 // the results stay up to date once shown: each new point, undo or resize redraws them
 function result() { return M.results(pts, { unit: ov && ov.visible() ? ov.unitPx() : 0 }); }
 function armsResult() { return pts.length >= 3 ? M.armsResult(pts[0], pts[1], pts[2], { unit: ov && ov.visible() ? ov.unitPx() : 0 }) : null; }
@@ -422,8 +422,8 @@ function showResults() {
 }
 $("m-run").addEventListener("click", () => {
   shown = true; const res = showResults();
-  if (P.mode === "angle") { status(res ? (res.theta === null ? "An arm has no length, so there is no angle." : "The angle is " + res.theta.toFixed(2) + "°, " + Math.abs(res.vs.golden.gap).toFixed(2) + "° " + (res.vs.golden.gap >= 0 ? "above" : "below") + " the golden angle. Details below; marked lines are within 1%.") : "Place the vertex and the ends of both arms first."); return; }
-  status(res ? res.segs.length + " length" + (res.segs.length === 1 ? "" : "s") + ", " + res.ratios.length + " ratio" + (res.ratios.length === 1 ? "" : "s") + " and " + res.angles.length + " angle" + (res.angles.length === 1 ? "" : "s") + " below. Marked lines are within 1% (or 1°) of a power of Φ or the golden angle." : "Place at least two points first.");
+  if (P.mode === "angle") { status(res ? (res.theta === null ? "An arm has no length, so there is no angle." : "The angle is " + res.theta.toFixed(2) + "°, " + Math.abs(res.vs.golden.gap).toFixed(2) + "° " + (res.vs.golden.gap >= 0 ? "above" : "below") + " the golden angle. Details below; marked lines are within 1° of the golden angle or its partner, or 1% of a power of Φ.") : "Place the vertex and the ends of both arms first."); return; }
+  status(res ? res.segs.length + " length" + (res.segs.length === 1 ? "" : "s") + ", " + res.ratios.length + " ratio" + (res.ratios.length === 1 ? "" : "s") + " and " + res.angles.length + " angle" + (res.angles.length === 1 ? "" : "s") + " below. Marked lines are within 1% of a power of Φ, or within 1° of the golden angle, 36°, 72° or 108°." : "Place at least two points first.");
 });
 // Copy as text: the clipboard where the browser allows it, else a selected text box to copy by hand
 $("m-copy").addEventListener("click", async () => {

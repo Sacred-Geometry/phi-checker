@@ -50,7 +50,7 @@
     <ul class="facts"><li>Free</li><li>No signup</li><li>No ads or tracking</li></ul>
   </div>
 
-  <div id="demo" class="inst" aria-label="Phi Checker demo">
+  <div id="demo" class="inst" role="group" aria-label="Phi Checker demo">
     <section class="start" id="start" aria-labelledby="start-t">
       <div class="start-h">
         <h2 id="start-t">Start here</h2>
@@ -91,7 +91,7 @@
         <label><input type="checkbox" id="o-more"> Show more steps</label>
         <label><input type="checkbox" id="o-fliph"> Flip the horizontal edges (F)</label>
         <label><input type="checkbox" id="o-flipv"> Flip the vertical edges (F)</label>
-        <p>Slide the blue <b>1</b> on the top or left edge, and the labels step along … φ², φ, 1, Φ, Φ², Φ³ … The 1 snaps to each mark. With the frame or the blue 1 focused, [ and ] step it; on the 1 itself the arrow keys do too. <b>Flip</b> starts the smallest marks from the other end (the right of a horizontal edge, the top of a vertical one), each direction on its own, and the 1 slides from there. The small arrow beside the 1 points the way the marks grow.</p>
+        <p>Slide the blue <b>1</b> on the top or left edge, and the labels step along … φ², φ, 1, Φ, Φ², Φ³ … The 1 snaps to each mark. With the frame or the blue 1 focused, [ and ] step it; on the 1 itself the arrow keys do too. <b>Flip</b> starts the smallest marks from the other end (the right of a horizontal edge, the top of a vertical one), each direction on its own, and the 1 slides from there. The small arrow beside the 1 points the way the marks grow. With more steps on, the marks run as far as the edge reaches, up to Φ¹⁶.</p>
         <div class="row"><button type="button" class="chip" id="o-down" aria-label="Move the 1 down the scale">1 ÷ Φ</button><button type="button" class="chip" id="o-up" aria-label="Move the 1 up the scale">1 × Φ</button></div>
       </div>
       <div class="menu" id="m-look" hidden>
@@ -111,8 +111,11 @@
           <button type="button" class="chip" data-shape="v" aria-pressed="false">Vertical strip</button>
           <button type="button" class="chip" data-shape="free" aria-pressed="false">Free strip (any angle)</button>
         </div>
-        <p><b>Moving and sizing:</b> drag the frame to move it. Pull a corner, or any edge, to size it: a corner or edge pull keeps a golden frame golden, and Shift frees the shape, so you can make a narrow strip and then pull either side of it. A strip is pulled from either end. From the keyboard, focus the frame, press <kbd>E</kbd> to pick an edge (it is outlined), then the arrow keys pull it (<kbd>Shift</kbd>: 10 px); <kbd>E</kbd> steps to the next edge and <kbd>Esc</kbd> stops. The toolbar's grip (the six dots) moves the toolbar by itself, out of the ruler's way; click it to put the toolbar back. The small double arrow at the end of the compact toolbar shows every tool. On a strip, the grip moves the toolbar away from the strip's end, so the strip can run the full width or height of the screen; the Size and screen menu makes it a row or a column, or docks it again. With more steps on, the marks run as far as the edge reaches, past Φ⁶ (up to Φ¹⁶).</p>
-        <p>A strip carries its own toolbar at its end: Φ, φ, opacity, measure, circles, triangles, spiral, pentagon and magnifier as symbols. Hover or focus one for its name, click it for its menu. M also minimizes the frame and brings it back. A <b>free strip</b> is placed by its two ends: pull either end anywhere and it lies at any angle (Shift snaps to 15° steps; Shift on an end of a flat or upright strip frees it).</p>
+        <p>Drag the frame to move it. Pull a corner or an edge to size it: it stays golden unless you hold <kbd>Shift</kbd>. A strip is pulled from either end; a <b>free strip</b> lies at any angle (<kbd>Shift</kbd> snaps to 15° steps). <kbd>M</kbd> switches between frame and strip.</p>
+        <details class="more"><summary>Keyboard and toolbar</summary>
+        <p><b>Keyboard:</b> focus the frame, press <kbd>E</kbd> to pick an edge (it is outlined), then the arrow keys pull it (<kbd>Shift</kbd>: 10 px); <kbd>E</kbd> steps to the next edge and <kbd>Esc</kbd> stops.</p>
+        <p><b>Toolbar:</b> its grip (the six dots) moves the toolbar by itself, out of the ruler's way; click it to put the toolbar back. The small double arrow at the end of the compact toolbar shows every tool. On a strip, the grip moves the toolbar away from the strip's end, so the strip can run the full width or height of the screen; the Size and screen menu makes it a row or a column, or docks it again. A strip carries its own toolbar at its end: Φ, φ, opacity, measure, circles, triangles, spiral, pentagon and magnifier as symbols. Hover or focus one for its name, click it for its menu. <kbd>Shift</kbd> on an end of a flat or upright strip frees its angle.</p>
+        </details>
       </div>
       <div class="menu" id="m-loupe" hidden>
         <h3>Magnifier</h3>
@@ -132,7 +135,7 @@
     </div>
     <div class="stage" id="stage">
       <svg id="scene" role="img" aria-labelledby="scene-t"><title id="scene-t">A temple front under a golden rectangle frame marked φ, 1 and Φ on each edge</title><g id="world"></g></svg>
-          </div>
+    </div>
     <div class="pic" id="pic">
       <input type="file" id="pic-file" accept="image/*" class="sr"><label class="btn" for="pic-file">Measure your own picture</label>
       <button type="button" class="chip" id="pic-back" hidden>Back to the drawing</button>
@@ -145,11 +148,13 @@
         <label class="ck"><input type="checkbox" id="m-ga"> Golden angle guide</label>
         <label class="ck"><input type="checkbox" id="m-refs"> Guides at 36°, 72° and 108°</label></div>
       <p class="status" id="m-count" role="status" aria-live="polite">Click points on the drawing, one after another.</p>
-      <p class="hint">Measure gives each distance, the ratio of each pair of neighboring segments and the nearest power of Φ; the signed percent after it is how far the ratio is from that power, relative to the power.</p>
-      <p class="hint">Clicks snap to the corners and edges of the drawing and of the frame, and to the frame's marks; hold <kbd>Shift</kbd> for a free point. From the keyboard, focus the drawing: the arrow keys move a cursor (<kbd>Shift</kbd>: 10 px), <kbd>Enter</kbd> sets a point (<kbd>Shift</kbd>+<kbd>Enter</kbd>: free), <kbd>N</kbd> jumps to the next corner, <kbd>Backspace</kbd> undoes. Each corner shows the exact golden angle, 360°/Φ² = 137.5077…°, laid from its first arm, so the gap to the second arm shows; the 36°, 72° and 108° guides do the same for the angles of the golden triangle, the gnomon and the pentagon.</p>
-      <p class="hint" id="m-anglehint" hidden><b>Angle:</b> click the vertex V, then the end of arm 1 (A), then the end of arm 2 (B); a fourth click starts again. Drag any of the three points to adjust it. Measure gives the angle between the arms, clockwise and counterclockwise, and how far it is from the golden angle 137.5077…° and from its partner 222.4922…° (360°/Φ), in degrees and in percent.</p>
       <ul id="m-out"></ul>
       <textarea id="m-text" rows="8" readonly hidden aria-label="The results as text"></textarea>
+      <p class="hint">Measure gives each distance, the ratio of each pair of neighboring segments and the nearest power of Φ; the signed percent after it is how far the ratio is from that power, relative to the power. The reading error is what half a pixel at each point set by hand can change; a gap smaller than that can't be told from zero.</p>
+      <details class="more"><summary>Snapping, keyboard and guides</summary>
+      <p class="hint">Clicks snap to the corners and edges of the drawing and of the frame, and to the frame's marks; hold <kbd>Shift</kbd> for a free point. From the keyboard, focus the drawing: the arrow keys move a cursor (<kbd>Shift</kbd>: 10 px), <kbd>Enter</kbd> sets a point (<kbd>Shift</kbd>+<kbd>Enter</kbd>: free), <kbd>N</kbd> jumps to the next corner, <kbd>Backspace</kbd> undoes. Each corner shows the exact golden angle, 360°/Φ² = 137.5077…°, laid from its first arm, so the gap to the second arm shows; the 36°, 72° and 108° guides do the same for the angles of the golden triangle, the gnomon and the pentagon.</p>
+      </details>
+      <p class="hint" id="m-anglehint" hidden><b>Angle:</b> click the vertex V, then the end of arm 1 (A), then the end of arm 2 (B); a fourth click starts again. Drag any of the three points to adjust it. Measure gives the angle between the arms, clockwise and counterclockwise, and how far it is from the golden angle 137.5077…° and from its partner 222.4922…° (360°/Φ), in degrees and in percent.</p>
     </div>
     <div class="read num" id="read"></div>
     <p class="sr" id="read-sr" role="status" aria-live="polite"></p>
@@ -215,7 +220,6 @@
     <div class="card"><span class="pill">Builds with each release</span><h3>Desktop app</h3><p>A clear, always-on-top frame over any app or the desktop itself: drawing programs, PDFs, photos, video. Installers for Windows, macOS and Linux come with each release.</p><div class="btns"><a class="btn" data-desktop="windows" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Windows installer</a><a class="btn" data-desktop="macos" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">macOS disk image</a><a class="btn" data-desktop="linux" href="https://github.com/Sacred-Geometry/phi-checker/releases/latest" target="_blank" rel="noopener">Linux AppImage</a></div><p class="hint">Each button downloads that system's file from the latest release; check it against SHA256SUMS.txt there. The builds are not yet signed with a trusted publisher identity, so your system may warn on first start: the README says how to open them.</p></div>
   </div>
   <p class="hint">An extension can't draw on browser settings and store pages, some built-in PDF viewers, or anything outside the browser. It says so when it can't start, and the desktop app covers those. Its magnifier works from a picture of the visible tab, taken only when you turn the magnifier on and never saved or sent.</p>
-  <p class="hint">Browsers install extensions from their own stores. Until the listings are live, the download comes with short steps for loading it by hand.</p>
 </section>
 
 <section id="precision" aria-labelledby="pr-t">
@@ -224,6 +228,9 @@
       <h2 id="pr-t">Exact ratios, honest lengths</h2>
       <p>Every mark is placed from the exact form of its power, recomputed in floating point and checked to 1e-12. The ratios between marks are exact in the math; their positions are computed in floating point and drawn at the resolution of your screen.</p>
       <div class="formula">Φ = (1 + √5) / 2 · φ = 1 / Φ = Φ − 1</div>
+      <h3 id="close-t">How close is close?</h3>
+      <p>Every ratio is near some power of Φ. The powers lie a factor of Φ apart, so the gap to the nearest one is never more than about +27.2% or −21.4% (<span class="nw">√Φ − 1</span> and <span class="nw">1/√Φ − 1</span>), and about 1 ratio in 24 falls within 1% of a power by chance, if ratios are spread evenly on a log scale. Measure several things and a close match somewhere is likely. So read a small gap as a measurement: on its own it does not show that a design was made with the golden ratio. When you set points by hand, Measure also gives the reading error, what half a pixel at each point can change; longer lengths make it smaller.</p>
+      <h3>Pixels are not a ruler</h3>
       <p>Lengths are another matter. A CSS pixel is not a fixed physical size: browser zoom and the display's pixel density change how long it is on your screen, and a page can't read the zoom on its own. Lengths here are in CSS pixels, so treat them as relative to the screen you measure on. The Phi Checker shows the device pixels per CSS pixel it sees, and the <a href="https://sacred-geometry.github.io/YinYangGenerator/" target="_blank" rel="noopener">Yin Yang Generator's screen check</a> lets you verify a ruler against your screen and see the tolerance.</p>
       <p class="zoom num" id="zoom"></p>
     </div>

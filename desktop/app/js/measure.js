@@ -6,6 +6,7 @@
 //   pageTargets(x, y, skip)    the boxes of the elements under a click at (x, y), in client px (the extension's snapping)
 //   results(points, opts)      each length, each pair's ratio and its nearest power of Φ, each corner's angle against the golden angle and against 36°, 72° and 108°
 //   text(results)              the results as plain text, for copying
+//   CHANCE                     the share of ratios that fall within 1% of some power of Φ by chance, and the widest gaps to the nearest one
 //   draw(g, view)              the chain, the snap preview and the golden-angle guides, into an SVG group (classes pm-*)
 //   armsResult(v, a, c)        the angle tool: a vertex and two arms, the angle between them against the golden angle and its partner
 //   armsLines(res), armsText(res)   the angle tool's results, as shown and as copied
@@ -21,6 +22,14 @@
   // A, B, … Z, then A2, B2, …
   const name = (i) => String.fromCharCode(65 + (i % 26)) + (i < 26 ? "" : String(Math.floor(i / 26) + 1));
   const fix = (v, d) => (Object.is(+v.toFixed(d), -0) ? 0 : v).toFixed(d);
+  // Reading error: a point set by hand (free, or anywhere along an edge) is good to about half a px each way; a corner's place is exact.
+  // First order: a length may be off by the sum of its two ends' errors, a ratio by the sum of its two lengths' relative errors, and an
+  // arm's direction by asin(error ÷ length). ERR is in px, the relative errors are in percent and the angle's in degrees.
+  const ERR = 0.5;
+  const ptErr = (p) => (p.kind === "corner" ? 0 : ERR);
+  const lenErr = (p, q, len) => (len > 0 ? (ptErr(p) + ptErr(q)) / len * 100 : 0);
+  const armErr = (p, q, len) => Math.asin(Math.min(1, lenErr(p, q, len) / 100)) * DEG;
+  const reading = (err, gap, unit) => (!(err > 0) ? "" : err < 0.005 ? "; reading error under 0.01" + unit : (Math.abs(gap) <= err ? "; inside the reading error of ±" : "; reading error ±") + fix(err, 2) + unit);
   const signed = (v, d) => (v >= 0 ? "+" : "−") + fix(Math.abs(v), d);
 
   // ---------- snapping ----------
@@ -88,29 +97,34 @@
     const out = { points: pts.map((p, i) => ({ name: name(i), x: p.x, y: p.y, kind: p.kind || "free", label: p.label || "" })), segs: [], ratios: [], angles: [], unit, total: 0 };
     for (let i = 1; i < pts.length; i++) {
       const len = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-      const s = { name: name(i - 1) + name(i), len };
+      const s = { name: name(i - 1) + name(i), len, err: lenErr(pts[i - 1], pts[i], len) };
       if (unit && len > 0) { s.units = len / unit; s.nearest = C.nearest(s.units); }
       out.segs.push(s); out.total += len;
     }
     for (let i = 1; i < out.segs.length; i++) {
       const a = out.segs[i - 1], b = out.segs[i], big = b.len >= a.len ? b : a, small = big === b ? a : b;
-      out.ratios.push(small.len > 0 ? { big: big.name, small: small.name, r: big.len / small.len, nearest: C.nearest(big.len / small.len) } : { big: big.name, small: small.name, r: null, nearest: null });
+      out.ratios.push(small.len > 0 ? { big: big.name, small: small.name, r: big.len / small.len, nearest: C.nearest(big.len / small.len), err: a.err + b.err } : { big: big.name, small: small.name, r: null, nearest: null });
     }
     for (let i = 1; i + 1 < pts.length; i++) {
       const deg = angleAt(pts[i - 1], pts[i], pts[i + 1]), nm = "∠" + name(i - 1) + name(i) + name(i + 1);
-      out.angles.push(deg === null ? { name: nm, deg: null } : { name: nm, deg, gap: deg - GA.deg, gapPercent: (deg / GA.deg - 1) * 100, ref: C.nearestAngle(deg) });
+      out.angles.push(deg === null ? { name: nm, deg: null } : { name: nm, deg, gap: deg - GA.deg, gapPercent: (deg / GA.deg - 1) * 100, ref: C.nearestAngle(deg), err: armErr(pts[i - 1], pts[i], out.segs[i - 1].len) + armErr(pts[i], pts[i + 1], out.segs[i].len) });
     }
     return out;
   }
-  // how a nearest power reads: "≈ Φ (+0.02%)", or "= Φ" when the gap is below 0.005%
-  const near = (nr) => (Math.abs(nr.gapPercent) < 0.005 ? "= " : "≈ ") + nr.label + " (" + signed(nr.gapPercent, 2) + "%)";
+  // how a nearest power reads: "≈ Φ (+0.02%)", or "= Φ" only when nothing but floating-point rounding is left (a gap below 1e-9)
+  const near = (nr) => (Math.abs(nr.gap) < 1e-9 ? "= " + nr.label : "≈ " + nr.label + " (" + signed(nr.gapPercent, 2) + "%)");
+  // Every ratio is near some power of Φ: the powers are ln Φ apart in log, so the nearest is at most a factor √Φ away (gaps from
+  // 1/√Φ − 1 to √Φ − 1), and of ratios spread evenly in log a share ln(1.01/0.99) ÷ ln Φ falls within 1% of one.
+  const CHANCE = Object.freeze({ within1: Math.log(1.01 / 0.99) / Math.log(C.PHI), low: (1 / Math.sqrt(C.PHI) - 1) * 100, high: (Math.sqrt(C.PHI) - 1) * 100 });
+  const NOTES = ["Reading error: each point set by hand may be off by half a px each way (corners are taken as exact).",
+    "Every ratio is near some power of Φ: about 1 in " + Math.round(1 / CHANCE.within1) + " falls within 1% of one by chance (ratios spread evenly on a log scale). A close match on its own does not show that a design was made with Φ."];
   const KIND = { corner: "on a corner", edge: "on an edge", free: "free" };
   // the lines of the results, as shown and as copied
   function lines(res) {
     const L = { segs: [], ratios: [], angles: [] }, GA = C.goldenAngle();
-    for (const s of res.segs) L.segs.push(s.name + " = " + fix(s.len, 1) + " px" + (s.nearest ? " = " + fix(s.units, 4) + " × the 1 " + near(s.nearest) : ""));
-    for (const r of res.ratios) L.ratios.push(r.r === null ? r.small + " has no length, so there is no ratio." : r.big + " ÷ " + r.small + " = " + fix(r.r, 4) + " " + near(r.nearest));
-    for (const a of res.angles) L.angles.push(a.deg === null ? a.name + ": two points coincide, so there is no angle." : a.name + " = " + fix(a.deg, 2) + "°, golden angle " + fix(GA.deg, 2) + "° (" + signed(a.gap, 2) + "°, " + signed(a.gapPercent, 2) + "%); nearest of 36°, 72°, 108°: " + a.ref.label + " (" + signed(a.ref.gap, 2) + "°, " + signed(a.ref.gapPercent, 2) + "%)");
+    for (const s of res.segs) L.segs.push(s.name + " = " + fix(s.len, 1) + " px" + (s.nearest ? " = " + fix(s.units, 4) + " × the 1 " + near(s.nearest) + reading(s.err, s.nearest.gapPercent, "%") : ""));
+    for (const r of res.ratios) L.ratios.push(r.r === null ? r.small + " has no length, so there is no ratio." : r.big + " ÷ " + r.small + " = " + fix(r.r, 4) + " " + near(r.nearest) + reading(r.err, r.nearest.gapPercent, "%"));
+    for (const a of res.angles) L.angles.push(a.deg === null ? a.name + ": two points coincide, so there is no angle." : a.name + " = " + fix(a.deg, 2) + "°, golden angle " + fix(GA.deg, 2) + "° (" + signed(a.gap, 2) + "°, " + signed(a.gapPercent, 2) + "%); nearest of 36°, 72°, 108°: " + a.ref.label + " (" + signed(a.ref.gap, 2) + "°, " + signed(a.ref.gapPercent, 2) + "%)" + reading(a.err, Infinity, "°"));
     return L;
   }
   function text(res) {
@@ -122,6 +136,7 @@
     out.push(...L.ratios, ...L.angles);
     out.push("Golden angle = 360°/Φ² = " + C.goldenAngle().text + " = " + fix(C.goldenAngle().deg, 6) + "° (recomputed in floating point).");
     out.push("The golden triangle's angles are 36°, 72° and 108° (multiples of 180°/5; cos 36° = Φ/2, cos 72° = φ/2, cos 108° = −φ/2).");
+    out.push(...NOTES);
     out.push("Lengths are in CSS pixels, which browser zoom and the screen change; ratios and angles do not.");
     return out.join("\n");
   }
@@ -132,22 +147,22 @@
   // angle theta is read one way round, and against its partner 360° − theta the other way round (C.againstGolden).
   function armsResult(v, a, b, opts) {
     const o = opts || {}, V = P(v), A = P(a), B = P(b), unit = o.unit > 0 ? o.unit : 0;
-    const arm = (q, nm) => { const len = Math.hypot(q.x - V.x, q.y - V.y), r = { name: "V" + nm, len }; if (unit && len > 0) { r.units = len / unit; r.nearest = C.nearest(r.units); } return r; };
+    const arm = (q, nm) => { const len = Math.hypot(q.x - V.x, q.y - V.y), r = { name: "V" + nm, len, err: lenErr(V, q, len), turn: armErr(V, q, len) }; if (unit && len > 0) { r.units = len / unit; r.nearest = C.nearest(r.units); } return r; };
     const out = { vertex: { x: V.x, y: V.y, kind: V.kind || "free", label: V.label || "" }, ends: [A, B].map((q, i) => ({ name: i ? "B" : "A", x: q.x, y: q.y, kind: q.kind || "free", label: q.label || "" })), unit, arms: [arm(A, "A"), arm(B, "B")], ratio: null, name: "∠AVB", theta: null };
     const big = out.arms[1].len >= out.arms[0].len ? out.arms[1] : out.arms[0], small = big === out.arms[1] ? out.arms[0] : out.arms[1];
-    if (small.len > 0) out.ratio = { big: big.name, small: small.name, r: big.len / small.len, nearest: C.nearest(big.len / small.len) };
+    if (small.len > 0) out.ratio = { big: big.name, small: small.name, r: big.len / small.len, nearest: C.nearest(big.len / small.len), err: big.err + small.err };
     const t = C.turnBetween([A.x - V.x, A.y - V.y], [B.x - V.x, B.y - V.y]);
     if (!t) return out;
-    out.theta = t.theta; out.cw = t.cw; out.ccw = t.ccw; out.vs = C.againstGolden(t.theta); out.ref = C.nearestAngle(t.theta);
+    out.err = out.arms[0].turn + out.arms[1].turn; out.theta = t.theta; out.cw = t.cw; out.ccw = t.ccw; out.vs = C.againstGolden(t.theta); out.ref = C.nearestAngle(t.theta);
     return out;
   }
   function armsLines(res) {
     const L = [], GA = C.goldenAngle();
-    for (const a of res.arms) L.push("Arm " + a.name + " = " + fix(a.len, 1) + " px" + (a.nearest ? " = " + fix(a.units, 4) + " × the 1 " + near(a.nearest) : ""));
-    if (res.ratio) L.push("Arm " + res.ratio.big + " ÷ arm " + res.ratio.small + " = " + fix(res.ratio.r, 4) + " " + near(res.ratio.nearest));
+    for (const a of res.arms) L.push("Arm " + a.name + " = " + fix(a.len, 1) + " px" + (a.nearest ? " = " + fix(a.units, 4) + " × the 1 " + near(a.nearest) + reading(a.err, a.nearest.gapPercent, "%") : ""));
+    if (res.ratio) L.push("Arm " + res.ratio.big + " ÷ arm " + res.ratio.small + " = " + fix(res.ratio.r, 4) + " " + near(res.ratio.nearest) + reading(res.ratio.err, res.ratio.nearest.gapPercent, "%"));
     if (res.theta === null) { L.push("An arm has no length, so there is no angle."); return L; }
     const vs = res.vs;
-    L.push(res.name + " = " + fix(res.theta, 2) + "° between the arms; clockwise from arm VA to arm VB " + fix(res.cw, 2) + "°, counterclockwise " + fix(res.ccw, 2) + "°");
+    L.push(res.name + " = " + fix(res.theta, 2) + "° between the arms; clockwise from arm VA to arm VB " + fix(res.cw, 2) + "°, counterclockwise " + fix(res.ccw, 2) + "°" + reading(res.err, Infinity, "°"));
     L.push("Against the golden angle " + fix(GA.deg, 2) + "° (" + GA.text + " = 360°/Φ²): " + fix(vs.golden.turn, 2) + "° is off by " + signed(vs.golden.gap, 2) + "°, " + signed(vs.golden.gapPercent, 2) + "%");
     L.push("Against its partner " + fix(GA.partner.deg, 2) + "° (" + GA.partner.text + " = 360°/Φ): the other way round, " + fix(vs.partner.turn, 2) + "° is off by " + signed(vs.partner.gap, 2) + "°, " + signed(vs.partner.gapPercent, 2) + "%");
     L.push("Nearest of 36°, 72°, 108°: " + res.ref.label + " (" + signed(res.ref.gap, 2) + "°, " + signed(res.ref.gapPercent, 2) + "%)");
@@ -159,6 +174,7 @@
     out.push(...armsLines(res));
     out.push("Golden angle = 360°/Φ² = " + C.goldenAngle().text + " = " + fix(C.goldenAngle().deg, 6) + "°; its partner = 360°/Φ = " + C.goldenAngle().partner.text + " = " + fix(C.goldenAngle().partner.deg, 6) + "° (recomputed in floating point).");
     out.push("The golden triangle's angles are 36°, 72° and 108° (multiples of 180°/5; cos 36° = Φ/2, cos 72° = φ/2, cos 108° = −φ/2).");
+    out.push(...NOTES);
     out.push("Lengths are in CSS pixels, which browser zoom and the screen change; ratios and angles do not.");
     return out.join("\n");
   }
@@ -246,7 +262,7 @@
     if (h) drawHover(g, h, name(pts.length), v.w);
   }
 
-  const api = Object.freeze({ CORNER, EDGE, name, snap, boxTargets, pageTargets, angleAt, results, lines, text, draw, near, armsResult, armsLines, armsText, drawArms });
+  const api = Object.freeze({ CORNER, EDGE, CHANCE, name, snap, boxTargets, pageTargets, angleAt, results, lines, text, draw, near, armsResult, armsLines, armsText, drawArms });
   root.PhiMeasure = api;
   if (typeof module === "object" && module && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
