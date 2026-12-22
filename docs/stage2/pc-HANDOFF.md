@@ -1,4 +1,10 @@
 # Handoff · Phi Checker (Stage 2)
+
+## Audit of December 22, 2026 (after v1.3)
+- `main` is at v1.3 plus this audit's changes, listed under Unreleased in `CHANGELOG.md`. The page gets them on merge; the extension and the desktop app need a new tag (the owner tags and publishes).
+- New: reading error (`err` in `PhiMeasure.results()` and `armsResult()`), `PhiMeasure.CHANCE`, "How close is close?" on the page. Checked in `tools/validate.mjs`.
+- Tested in Chromium: the page at 1280 and 375 px, light and dark, offline; the extension measuring on a test page; the desktop page in a plain browser. Not tested: the desktop shell itself, Firefox.
+- Outside audit (two Nemotron models, `js/phi-core.js` and `js/measure.js`): 5 notes, all dismissed. `err` is already in percent, not px; (L + F√5)/2 does cancel for negative n; the gap bounds are −21.4% and +27.2%; the sign wording is as meant.
 Updated Dec 17, 2026, after S22 (PR into `stage2`; `main` already carries v1.2 and is 19 commits ahead of `stage2`, so the PR shows those too).
 
 ## State

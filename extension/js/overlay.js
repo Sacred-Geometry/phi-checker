@@ -522,7 +522,8 @@
       if (sel) el("line", { x1: sel[1], y1: sel[2], x2: sel[3], y2: sel[4], class: "ov-pulling" }, gd);
       if (S.shape === "frame") {
         // the golden cut: the square off the left and the smaller golden rectangle beside it
-        if (f.w >= f.h) { el("line", { x1: f.x + f.h, y1: f.y, x2: f.x + f.h, y2: f.y + f.h, class: "ov-sq" }, gd); targets.segs.push({ x1: f.x + f.h, y1: f.y, x2: f.x + f.h, y2: f.y + f.h, label: "golden cut" }); }
+        // (a freed frame has the same square, but its side is a golden cut only while the frame is golden, so it is named for what it is)
+        if (f.w >= f.h) { el("line", { x1: f.x + f.h, y1: f.y, x2: f.x + f.h, y2: f.y + f.h, class: "ov-sq" }, gd); targets.segs.push({ x1: f.x + f.h, y1: f.y, x2: f.x + f.h, y2: f.y + f.h, label: G.isGolden(f) ? "golden cut" : "side of the square" }); }
         sideMarks(f.x, f.y, 1, 0, f.w, 0, -1, u, true, "top", "top");                    // top, left to right
         sideMarks(f.x + f.w, f.y, 0, 1, f.h, 1, 0, u, false, "right", "right");          // right, top to bottom
         sideMarks(f.x + f.w, f.y + f.h, -1, 0, f.w, 0, 1, u, false, "bottom", "bottom"); // bottom, right to left
@@ -759,7 +760,7 @@
       const f = frame(), u = unitPx(f), out = [];
       if (S.shape === "frame") {
         const r = f.w / f.h, nr = C.nearest(r);
-        out.push("Frame " + f.w.toFixed(1) + " × " + f.h.toFixed(1) + " px", "Ratio " + r.toFixed(6) + (nr ? (Math.abs(nr.gap) < 1e-9 ? " = Φ" : " ≈ " + nr.label + " (" + (nr.gap >= 0 ? "+" : "") + nr.gapPercent.toFixed(2) + "%)") : ""));
+        out.push("Frame " + f.w.toFixed(1) + " × " + f.h.toFixed(1) + " px", "Ratio " + r.toFixed(6) + (nr ? (Math.abs(nr.gap) < 1e-9 ? " = " + nr.label : " ≈ " + nr.label + " (" + (nr.gap >= 0 ? "+" : "−") + Math.abs(nr.gapPercent).toFixed(2) + "%)") : ""));
       } else out.push("Strip " + Math.max(f.w, f.h).toFixed(1) + " px long" + (S.shape === "free" ? " at " + f.deg.toFixed(1) + "° (0° flat, up to the right is positive)" : ""));
       out.push(S.unit === 0 ? "1 = " + u.toFixed(1) + " px" : "1 at " + C.label(S.unit) + " = " + u.toFixed(1) + " px", dpr().toFixed(2) + " screen px per CSS px");
       return out;
