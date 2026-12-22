@@ -10,15 +10,15 @@ Free, no signup, no ads, no tracking and no third-party calls: no analytics, no 
 
 By Giacomo Aureo. Part of the Sacred Geometry pages with [Golden Section](https://github.com/Sacred-Geometry/golden-section), [Golden Angle](https://github.com/Sacred-Geometry/golden-angle), [Nine Square](https://github.com/Sacred-Geometry/nine-square), [Forms](https://github.com/Sacred-Geometry/forms) and the [Yin Yang Generator](https://github.com/Sacred-Geometry/YinYangGenerator).
 
-## Version 1.0
+## In short
 
-Phi Checker 1.1 ([changes](CHANGELOG.md); 1.0 was the first release): the demo page (online, and offline as an installable web app), the browser extension (version 1.1) and the desktop overlay (version 1.1.0). Privacy: [what it does and does not do](https://sacred-geometry.github.io/phi-checker/privacy.html). The desktop app's tray menu opens the same page.
+The demo page (online, and offline as an installable web app), a browser extension and a desktop overlay, all from this repo. Privacy: [what it does and does not do](https://sacred-geometry.github.io/phi-checker/privacy.html). The desktop app's tray menu opens the same page.
 
 ![Phi Checker: a golden frame marked Φ and φ, with the words Phi Checker](og-image.png)
 
 ## Download
 
-Version 1.1 is the latest release ([what changed](CHANGELOG.md)); 1.0 was the first.
+The links below always lead to the [latest release](https://github.com/Sacred-Geometry/phi-checker/releases/latest) ([what changed](CHANGELOG.md)).
 
 - **Demo page:** [sacred-geometry.github.io/phi-checker](https://sacred-geometry.github.io/phi-checker/). Install it from the browser's menu to use it offline.
 - **Browser extension:** [the zip from the latest release](https://github.com/Sacred-Geometry/phi-checker/releases/latest/download/phi-checker-extension.zip). Unzip it, open `chrome://extensions` (or `edge://extensions`, `brave://extensions`), turn on Developer mode, and choose Load unpacked. Firefox: open `about:debugging`, choose This Firefox, and Load Temporary Add-on (pick the `manifest.json` in the folder). Store listings are on the way; the zip works until then.

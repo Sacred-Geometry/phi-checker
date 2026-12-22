@@ -1,5 +1,6 @@
 // Phi Checker service worker (S13): keeps the demo page and its files so it opens with no connection.
 // It only reads this site's own files: nothing is fetched from anywhere else, and nothing the tool sees is stored here.
+// The files are fetched past the browser's own cache on install, so a new version never keeps an old copy of one of them.
 // Bump CACHE when any listed file changes; tools/validate.mjs checks that the list names every file the page loads.
 // Cache Storage is shared by every page on this origin (sacred-geometry.github.io), so only caches named with this
 // prefix are ours to clear: the other Sacred Geometry pages' caches are left alone (outside audit, Dec 2026).
@@ -13,7 +14,7 @@ const FILES = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

@@ -4,6 +4,14 @@ Phi Checker · Golden Calipers. Versions: the page and the release share the tag
 
 ## Unreleased
 
+- **Reading error.** Measure now gives, beside each length, ratio and angle, how much half a pixel at each point set by hand can change it, and says when the gap from the nearest power of Φ is inside that error. Points snapped to a corner count as exact.
+- **How close is close?** The Precision section and the copied text say how often a ratio falls within 1% of a power of Φ by chance (about 1 in 24, evenly on a log scale), so a small gap is read as a measurement and not as evidence of intent.
+- **= only when equal.** A measured gap reads "= Φ" only when nothing but floating-point rounding is left; before, anything under 0.005% did.
+- **Fixed:** a freed square frame read "= Φ" in the Size and screen menu; it now reads "= 1". On a freed frame the inner line is named "side of the square" when you snap to it, not "golden cut", unless the frame is golden.
+- **Fixed:** in the extension, scrolling a panel inside the page now refreshes the magnifier's picture. The extension and desktop app mark a golden pair of arms as the page does.
+- **Page:** section links on phones; the Start here steps start folded on a phone, so the drawing is in reach; results sit right under the Measure buttons, and the long help texts fold away.
+- **Offline app:** a new version is fetched past the browser's cache, so it can't keep an old copy of a file.
+
 ## 1.3 (December 17, 2026)
 
 Notes for the GitHub release: [docs/release-notes/v1.3.md](docs/release-notes/v1.3.md).

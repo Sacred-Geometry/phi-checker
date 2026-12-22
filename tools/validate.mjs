@@ -259,6 +259,18 @@ for (const [f, src] of Object.entries(text)) {
       if (!r.angles[0] || Math.abs(r.angles[0].gap) > 1e-9) bad(`js/measure.js: the angle at B should be the golden angle, got ${r.angles[0] && r.angles[0].deg}°.`);
       const tx = M.text(r);
       if (!/BC ÷ AB = 1\.6180 = Φ/.test(tx) || !/∠ABC = 137\.51°/.test(tx) || !/nearest of 36°, 72°, 108°: 108°/.test(tx)) bad('js/measure.js: text() does not read the golden chain back.');
+      // the reading error: half a px at each free point, none at a corner; = only for a gap of rounding size; the page's chance figures
+      const cor = M.results(pts.map((p) => ({ ...p, kind: 'corner' })), { unit: 100 });
+      if (!close(r.segs[0].err, 1) || !close(r.ratios[0].err, 1 + 1 / PHI) || !close(r.angles[0].err, (Math.asin(0.01) + Math.asin(0.01 / PHI)) * 180 / Math.PI)) bad('js/measure.js: the reading error of a free chain is wrong.');
+      if (cor.segs[0].err !== 0 || cor.ratios[0].err !== 0 || cor.angles[0].err !== 0 || /; (inside the )?reading error/.test(M.lines(cor).ratios[0])) bad('js/measure.js: corners must carry no reading error.');
+      if (!/^≈ Φ \(\+0\.00%\)$/.test(M.near(P.nearest(PHI * 1.00001)))) bad('js/measure.js: near() may write = only for a gap below 1e-9.');
+      {
+        // counted, not taken from the formula: ratios spread evenly in log over one step of Φ, and the gap at the middle between two powers
+        const N = 200000; let hit = 0; for (let i = 0; i < N; i++) if (Math.abs(P.nearest(PHI ** ((i + 0.5) / N)).gap) <= 0.01) hit++;
+        const hi = (Math.sqrt(PHI) - 1) * 100, lo = (1 / Math.sqrt(PHI) - 1) * 100, K = M.CHANCE;
+        if (Math.abs(K.within1 - hit / N) > 1e-4 || !close(K.high, hi) || !close(K.low, lo)) bad('js/measure.js: CHANCE is wrong.');
+        for (const s of ['+' + hi.toFixed(1) + '%', '−' + Math.abs(lo).toFixed(1) + '%', '1 ratio in ' + Math.round(N / hit)]) if (!page.includes(s)) bad(`index.html: "How close is close?" should say ${s}.`);
+      }
       // the angle tool: a vertex and two arms laid exactly golden (arm B turned 137.5077…° clockwise from arm A), with the 1 at 100 px
       if (typeof M.armsResult !== 'function' || typeof M.armsLines !== 'function' || typeof M.armsText !== 'function' || typeof M.drawArms !== 'function') bad('js/measure.js: armsResult(), armsLines(), armsText() and drawArms() are missing.');
       else {
