@@ -125,6 +125,7 @@
   }
   function setMeasure(on) {
     on = !!on; if (on === measuring) return;
+    ending = false;
     if (!on && one) { one = false; pts = []; }
     measuring = on; ov.passBody(on); panel.hidden = !on; surface.classList.toggle("on", on);
     if (on) {
@@ -137,6 +138,7 @@
       mh = null; dragI = -1; if (doc.activeElement === surface || panel.contains(doc.activeElement)) ov.focus();
     }
     counted(); syncModes(); drawMeasure(); ov.refreshTools(); decide();
+    if (on) movePanelClear();
   }
   function syncModes() { $("m-points").setAttribute("aria-pressed", String(!one && P.mode === "points")); $("m-angle").setAttribute("aria-pressed", String(angleOn())); $("m-one").setAttribute("aria-pressed", String(one)); $("panel-h").textContent = one ? "Set the 1" : angleOn() ? "Measure · Angle" : "Measure · Points"; }
   function setMode(m) {
@@ -150,14 +152,21 @@
     if (!hit()) return;
     panel.classList.toggle("right"); if (hit()) panel.classList.toggle("right");
   }
+  // the 1 is set: stop measuring, so the next click measures nothing. After a pointer press that waits for the press's own click, which the
+  // surface still takes, so it can't land on what lies underneath; a press that gives no click (a long touch) ends shortly after it is let go.
+  let down = false, ending = false;
+  function endOne() { if (down) { ending = true; mh = null; drawMeasure(); } else setMeasure(false); }
+  const endNow = () => { if (ending) setMeasure(false); };
+  const letGo = () => { down = false; if (ending) setTimeout(endNow, 400); };
   function addPoint(q) {
+    if (ending) return;
     if (one) {
-      // two points set the 1: the strip is laid on them, and measuring goes on in the mode it was in
+      // two points set the 1: the strip is laid on them, and measuring ends by itself
       pts.push({ x: q.x, y: q.y, kind: q.kind, label: q.label });
       if (pts.length < 2) { counted(); drawMeasure(); return; }
       const r = ov.setOne([pts[0].x, pts[0].y], [pts[1].x, pts[1].y]);
       if (!r.ok) { pts.pop(); status("The two points are too close together: place them at least " + r.min + " px apart."); drawMeasure(); return; }
-      movePanelClear(); setMode(P.mode); status("The 1 is now " + r.px.toFixed(1) + " px, and the strip runs on by powers of Φ. Click points to measure against it, or stop measuring (Escape) to move the strip.");
+      endOne();
       return;
     }
     if (angleOn()) {
@@ -220,13 +229,15 @@
       pts.forEach((q, i) => { const d = Math.hypot(q.x - e.clientX, q.y - e.clientY); if (d < bd) { bd = d; best = i; } });
       if (best >= 0) { dragI = best; mh = null; try { surface.setPointerCapture(e.pointerId); } catch (_) { /* a nicety */ } status("Moving point " + ["V", "A", "B"][best] + ". Release to set it."); drawMeasure(); return; }
     }
-    const q = snapAt(cxy(e), e.shiftKey); addPoint(q); kc = [q.x, q.y];
+    const q = snapAt(cxy(e), e.shiftKey); down = true; addPoint(q); kc = [q.x, q.y];
     surface.focus({ preventScroll: true });
   });
   const endDrag = () => { if (dragI < 0) return; dragI = -1; counted(); drawMeasure(); if (shown) results(); };
+  surface.addEventListener("pointerup", letGo); surface.addEventListener("pointercancel", letGo);
+  surface.addEventListener("click", endNow);
   surface.addEventListener("pointerup", endDrag); surface.addEventListener("pointercancel", endDrag); surface.addEventListener("lostpointercapture", endDrag);
   surface.addEventListener("pointermove", (e) => {
-    if (!measuring) return;
+    if (!measuring || ending) return;
     if (dragI >= 0) { const q = snapAt(cxy(e), e.shiftKey); pts[dragI] = { x: q.x, y: q.y, kind: q.kind, label: q.label }; drawMeasure(); if (shown) results(); return; }
     mh = snapAt(cxy(e), e.shiftKey); drawMeasure();
   });

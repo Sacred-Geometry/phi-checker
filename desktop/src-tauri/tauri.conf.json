@@ -1,6 +1,6 @@
 {
   "productName": "Phi Checker",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "identifier": "io.github.sacred-geometry.phi-checker",
   "build": {
     "frontendDist": "../app"
