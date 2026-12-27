@@ -1,8 +1,10 @@
 # Changelog
 
-Phi Checker · Golden Calipers. Versions: the page and the release share the tag (`v1.3`); the extension's manifest says `1.3`, the desktop app `1.3.0`.
+Phi Checker · Golden Calipers. Versions: the page and the release share the tag (`v1.4`); the extension's manifest says `1.4`, the desktop app `1.4.0`.
 
-## Unreleased
+## 1.4 (December 27, 2026)
+
+Notes for the GitHub release: [docs/release-notes/v1.4.md](docs/release-notes/v1.4.md).
 
 - **Set the 1 with two points.** In the Powers of φ menu, or **Set the 1** beside Points and Angle while measuring: click both ends of a length and a strip is laid on it with that length as 1. The marks run on by Φ beyond it and by φ back toward the start. The 1 then keeps its length while you move, turn or pull the strip or go back to the frame, so everything else can be read against it. **Let the 1 follow the shape** clears it.
 - **Measurements on the drawing.** Click to measure now writes each segment's length beside it as you place points, and the distance to the cursor while you aim. **Measure** adds the length against the 1 with the nearest power of Φ, and each corner's angle. Before, the drawing carried only the names (AB, BC) and the numbers were in the results list, which could be out of sight.
