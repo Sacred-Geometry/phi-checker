@@ -178,38 +178,89 @@
     out.push("Lengths are in CSS pixels, which browser zoom and the screen change; ratios and angles do not.");
     return out.join("\n");
   }
-  // view: { v, a, b } (a and b may be missing while the arms are being placed), { hover, guides, refs, marks, w } as for draw()
+  // view: { v, a, b } (a and b may be missing while the arms are being placed), { hover, guides, refs, marks, unit, values, left, top, w, h, blocks } as for draw()
   function drawArms(g, view) {
     const w = view || {}, V = w.v && P(w.v), A = w.a && P(w.a), B = w.b && P(w.b), have = [V, A, B].filter(Boolean).length;
     g.replaceChildren();
     if (w.marks) for (const q0 of w.marks) { const q = P(q0); el("circle", { cx: r1(q.x), cy: r1(q.y), r: 3.5, class: "pm-snap" }, g); }
+    const on = board(w, [A, B].filter((q) => V && q).map((q) => [V, q]));
     const t = V && A && B && C.turnBetween([A.x - V.x, A.y - V.y], [B.x - V.x, B.y - V.y]);
     if (t) {
       const lu = Math.hypot(A.x - V.x, A.y - V.y), lv = Math.hypot(B.x - V.x, B.y - V.y), rr = Math.max(14, Math.min(34, Math.min(lu, lv) * 0.35));
-      if (w.guides || w.refs) guides(g, A, V, B, { golden: w.guides, refs: w.refs });
+      if (w.guides || w.refs) guides(g, on, A, V, B, { golden: w.guides, refs: w.refs });
       // the measured angle's own arc, the short way round, from the first arm toward the second
       const t0 = Math.atan2(A.y - V.y, A.x - V.x), turn = t.cw <= 180 ? 1 : -1, t1 = t0 + turn * t.theta / DEG;
       el("path", { d: `M${r1(V.x + Math.cos(t0) * rr)} ${r1(V.y + Math.sin(t0) * rr)}A${rr} ${rr} 0 0 ${turn > 0 ? 1 : 0} ${r1(V.x + Math.cos(t1) * rr)} ${r1(V.y + Math.sin(t1) * rr)}`, class: "pm-arc" }, g);
-      const tm = t0 + turn * t.theta / DEG / 2, k = rr + (w.guides || w.refs ? 32 : 12), lab = el("text", { x: r1(V.x + Math.cos(tm) * k), y: r1(V.y + Math.sin(tm) * k + 4), "text-anchor": "middle", class: "pm-lab" }, g);
-      lab.textContent = fix(t.theta, 2) + "°";
+      const tm = t0 + turn * t.theta / DEG / 2, k = rr + (w.guides || w.refs ? 32 : 12), spot = (d, m) => [V.x + Math.cos(tm + d) * m, V.y + Math.sin(tm + d) * m];
+      place(g, on, [fix(t.theta, 2) + "°"], [spot(0, k), spot(0, k + 14), spot(Math.PI, 18), spot(Math.PI, 30)]);
     }
-    for (const [q, nm] of [[A, "VA"], [B, "VB"]]) if (V && q) {
+    [A, B].forEach((q) => {
+      if (!V || !q) return;
       el("line", { x1: r1(V.x), y1: r1(V.y), x2: r1(q.x), y2: r1(q.y), class: "pm-seg" }, g);
-      const mx = (V.x + q.x) / 2, my = (V.y + q.y) / 2, l = Math.hypot(q.x - V.x, q.y - V.y) || 1, nx = -(q.y - V.y) / l, ny = (q.x - V.x) / l;
-      const lb = el("text", { x: r1(mx + nx * 10), y: r1(my + ny * 10 + 4), "text-anchor": "middle", class: "pm-lab" }, g); lb.textContent = nm;
-    }
+    });
     const h = w.hover;
     if (h && V && have < 3) { el("line", { x1: r1(V.x), y1: r1(V.y), x2: r1(h.x), y2: r1(h.y), class: "pm-band" }, g); }
-    [[V, "V"], [A, "A"], [B, "B"]].forEach(([q, nm]) => { if (!q) return; el("circle", { cx: r1(q.x), cy: r1(q.y), r: 3.2, class: "pm-pt" + (q.kind === "free" ? " free" : "") }, g); const lb = el("text", { x: r1(q.x + 7), y: r1(q.y - 7), class: "pm-lab" }, g); lb.textContent = nm; });
-    if (h) drawHover(g, h, w.next || ["V", "A", "B"][Math.min(have, 2)], w.w);
+    [[V, "V"], [A, "A"], [B, "B"]].forEach(([q, nm]) => { if (!q) return; el("circle", { cx: r1(q.x), cy: r1(q.y), r: 3.2, class: "pm-pt" + (q.kind === "free" ? " free" : "") }, g); pointLabel(g, on, q, nm); });
+    [[A, "VA", B], [B, "VB", A]].forEach(([q, nm, other]) => { if (V && q) segLabel(g, on, V, q, nm, w, other ? [other] : []); });
+    if (h) drawHover(g, h, w.next || ["V", "A", "B"][Math.min(have, 2)], w.w, have < 3 ? V : null);
   }
 
   // ---------- drawing ----------
   function el(tag, a, parent) { const n = root.document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (parent) parent.appendChild(n); return n; }
   const r1 = (v) => Math.round(v * 100) / 100;
+  // ---- labels that keep clear of each other ----
+  // The labels are placed last: each tries a list of spots and takes the first that covers no other label, no line and no part of what the host
+  // draws on top (v.blocks), or the one that covers least. Boxes are { x0, y0, x1, y1 }; the text size is estimated, not measured (11 px type).
+  const CHW = 6.4, LINE = 13;
+  const boxAt = (x, y, lines) => { const w = Math.max(...lines.map((t) => t.length)) * CHW / 2, h = lines.length * LINE / 2; return { x0: x - w, y0: y - h, x1: x + w, y1: y + h }; };
+  const shared = (p, q) => Math.max(0, Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0)) * Math.max(0, Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0));
+  // the length of the segment [a, b] that lies inside the box
+  function inBox(s, q) {
+    let t0 = 0, t1 = 1; const d = [s[1].x - s[0].x, s[1].y - s[0].y];
+    for (const [o, v, lo, hi] of [[s[0].x, d[0], q.x0, q.x1], [s[0].y, d[1], q.y0, q.y1]]) {
+      if (!v) { if (o < lo || o > hi) return 0; continue; }
+      const u = (lo - o) / v, w = (hi - o) / v; t0 = Math.max(t0, Math.min(u, w)); t1 = Math.min(t1, Math.max(u, w));
+    }
+    return t1 > t0 ? (t1 - t0) * Math.hypot(d[0], d[1]) : 0;
+  }
+  // on: { boxes, segs, blocks, left, top, w, h }: what is already there, and the drawing's sides
+  function board(v, segs) { return { boxes: [], segs, blocks: v.blocks || [], left: v.left || 0, top: v.top || 0, w: v.w || Infinity, h: v.h || Infinity }; }
+  function place(g, on, lines, spots, cls) {
+    let best = null;
+    for (const [x, y] of spots) {
+      const q = boxAt(x, y, lines);
+      let cost = on.boxes.reduce((n, p) => n + shared(p, q), 0) + on.blocks.reduce((n, p) => n + shared(p, q), 0) + on.segs.reduce((n, l) => n + inBox(l, q) * 4, 0);
+      if (q.x0 < on.left || q.x1 > on.w || q.y0 < on.top || q.y1 > on.h) cost += 5000;
+      if (!best || cost < best.cost - 1) best = { cost, x, y, q };
+      if (!cost) break;
+    }
+    on.boxes.push(best.q);
+    lines.forEach((t, i) => { const n = el("text", { x: r1(best.x), y: r1(best.y + (i - (lines.length - 1) / 2) * LINE + 4), "text-anchor": "middle", class: cls || "pm-lab" }, g); n.textContent = t; });
+  }
+  const cornerText = (a, b, c) => { const d = angleAt(a, b, c); return d === null ? "" : " " + fix(d, 1) + "°"; };
+  // A segment's label, beside its middle: its name and length in px at all times, and once measured (v.values) a second line with its length in
+  // units of the 1 (v.unit) and the nearest power of Φ. The side away from the points in `avoid` comes first.
+  function segLabel(g, on, a, b, nm, v, avoid) {
+    const len = Math.hypot(b.x - a.x, b.y - a.y), out = [nm + " " + fix(len, 1) + " px"];
+    if (v.values && v.unit > 0 && len > 0) { const u = len / v.unit; out.push(fix(u, 3) + " " + near(C.nearest(u))); }
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    let nx = len ? -(b.y - a.y) / len : 0, ny = len ? (b.x - a.x) / len : 1;
+    if (avoid.reduce((s, p) => s + (p.x - mx) * nx + (p.y - my) * ny, 0) > 0) { nx = -nx; ny = -ny; }
+    const q = boxAt(0, 0, out), off = Math.abs(nx) * q.x1 + Math.abs(ny) * q.y1 + 5, spots = [];
+    for (const more of [0, 14, 30, 50]) for (const side of [1, -1]) for (const t of [0.5, 0.35, 0.65, 0.2, 0.8, 0, 1]) {
+      const k = side * (off + more); spots.push([a.x + (b.x - a.x) * t + nx * k, a.y + (b.y - a.y) * t + ny * k]);
+    }
+    place(g, on, out, spots);
+  }
+  // A point's name (with its angle once measured): up and to the right of it, or the nearest clear spot round it.
+  function pointLabel(g, on, p, txt) {
+    const hw = txt.length * CHW / 2, spots = [];
+    for (const k of [0, 8]) for (const [x, y] of [[1, -1], [-1, -1], [1, 1], [-1, 1], [0, 1], [0, -1], [1, 0], [-1, 0]]) spots.push([p.x + x * (hw + 6 + k), p.y + y * (LINE / 2 + (x ? 4 : 7) + k)]);
+    place(g, on, [txt], spots);
+  }
   // Guides at the corner b, from arm b→a, turning toward c (the side the second arm lies on): a dashed arm and clockwise-style arc for the exact
   // golden angle (o.golden), and a dotted arm for each of 36°, 72° and 108° (o.refs, I28), the nearest to the measured angle marked.
-  function guides(g, a, b, c, o) {
+  function guides(g, on, a, b, c, o) {
     const ux = a.x - b.x, uy = a.y - b.y, vx = c.x - b.x, vy = c.y - b.y, lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
     if (!(lu > 0 && lv > 0)) return;
     const turn = ux * vy - uy * vx >= 0 ? 1 : -1, t0 = Math.atan2(uy, ux);
@@ -220,7 +271,7 @@
       for (const ra of C.referenceAngles()) {
         const t = t0 + turn * ra.rad, e = at(t, arm * 0.8), hit = near && near.deg === ra.deg, lp = at(t, arm * 0.8 + 12);
         el("line", { x1: r1(b.x), y1: r1(b.y), x2: r1(e[0]), y2: r1(e[1]), class: "pm-ref" + (hit ? " hit" : "") }, g);
-        const lab = el("text", { x: r1(lp[0]), y: r1(lp[1] + 4), "text-anchor": "middle", class: "pm-refl" + (hit ? " hit" : "") }, g); lab.textContent = ra.label;
+        place(g, on, [ra.label], [lp], "pm-refl" + (hit ? " hit" : ""));
       }
     }
     if (o.golden) {
@@ -229,37 +280,39 @@
       // in SVG's y-down view, a positive turn is clockwise: sweep 1
       const s0 = at(t0, rr), s1 = at(t1, rr);
       el("path", { d: `M${r1(s0[0])} ${r1(s0[1])}A${rr} ${rr} 0 0 ${turn > 0 ? 1 : 0} ${r1(s1[0])} ${r1(s1[1])}`, class: "pm-ga" }, g);
-      const tm = t0 + turn * C.goldenAngle().rad / 2, lp = at(tm, rr + 12), lab = el("text", { x: r1(lp[0]), y: r1(lp[1] + 4), "text-anchor": "middle", class: "pm-gal" }, g);
-      lab.textContent = fix(C.goldenAngle().deg, 1) + "°";
+      const tm = t0 + turn * C.goldenAngle().rad / 2, txt = fix(C.goldenAngle().deg, 1) + "°";
+      place(g, on, [txt], [at(tm, rr + 12), at(tm, rr + 26), at(tm + 0.5, rr + 18), at(tm - 0.5, rr + 18), at(t1, arm + 16)], "pm-gal");
     }
   }
-  // what the next click would keep: a ring on a corner, a diamond on an edge, a cross for a free point, and its name and where it lies
-  function drawHover(g, h, next, w) {
+  // what the next click would keep, and its distance from the point before it (from): a ring on a corner, a diamond on an edge, a cross for a free point, and its name and where it lies
+  function drawHover(g, h, next, w, from) {
       if (h.kind === "corner") el("circle", { cx: r1(h.x), cy: r1(h.y), r: 7, class: "pm-hov" }, g);
       else if (h.kind === "edge") el("path", { d: `M${r1(h.x)} ${r1(h.y - 6)}l6 6l-6 6l-6-6z`, class: "pm-hov" }, g);
       else el("path", { d: `M${r1(h.x - 7)} ${r1(h.y)}h14M${r1(h.x)} ${r1(h.y - 7)}v14`, class: "pm-hov free" }, g);
       const tip = h.kind === "free" ? "free" : h.label || h.kind;
       // the tip reads to the right of the cursor, or to its left near the right side (v.w: the drawing's width)
-      const txt = next + " · " + tip, left = w && h.x + 16 + txt.length * 6.2 > w;
+      const txt = next + " · " + tip + (from ? " · " + fix(Math.hypot(h.x - from.x, h.y - from.y), 1) + " px" : ""), left = w && h.x + 16 + txt.length * 6.2 > w;
       const t = el("text", { x: r1(left ? h.x - 10 : h.x + 10), y: r1(h.y + 16), "text-anchor": left ? "end" : "start", class: "pm-tip" }, g); t.textContent = txt;
   }
 
-  // view: { points, hover: { x, y, kind, label } | null, guides (golden angle at each corner), refs (36°, 72° and 108° at each corner), marks (snap targets to hint at), w (width) }
+  // view: { points, hover: { x, y, kind, label } | null, guides (golden angle at each corner), refs (36°, 72° and 108° at each corner), marks (snap targets to hint at),
+  // unit (the frame's 1 in px), values (measured: show each length against the 1 and each corner's angle), left, top, w and h (the drawing's sides),
+  // blocks (boxes { x0, y0, x1, y1 } the host draws on top, which the labels keep clear of) }
   function draw(g, view) {
     const v = view || {}, pts = (v.points || []).map(P);
     g.replaceChildren();
     if (v.marks) for (const q0 of v.marks) { const q = P(q0); el("circle", { cx: r1(q.x), cy: r1(q.y), r: 3.5, class: "pm-snap" }, g); }
-    if (v.guides || v.refs) for (let i = 1; i + 1 < pts.length; i++) guides(g, pts[i - 1], pts[i], pts[i + 1], { golden: v.guides, refs: v.refs });
+    const on = board(v, pts.slice(1).map((p, i) => [pts[i], p]));
+    if (v.guides || v.refs) for (let i = 1; i + 1 < pts.length; i++) guides(g, on, pts[i - 1], pts[i], pts[i + 1], { golden: v.guides, refs: v.refs });
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i];
       el("line", { x1: r1(a.x), y1: r1(a.y), x2: r1(b.x), y2: r1(b.y), class: "pm-seg" }, g);
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, l = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / l, ny = (b.x - a.x) / l;
-      const t = el("text", { x: r1(mx + nx * 10), y: r1(my + ny * 10 + 4), "text-anchor": "middle", class: "pm-lab" }, g); t.textContent = name(i - 1) + name(i);
     }
     const h = v.hover;
     if (h && pts.length) { const a = pts[pts.length - 1]; el("line", { x1: r1(a.x), y1: r1(a.y), x2: r1(h.x), y2: r1(h.y), class: "pm-band" }, g); }
-    pts.forEach((p, i) => { el("circle", { cx: r1(p.x), cy: r1(p.y), r: 3.2, class: "pm-pt" + (p.kind === "free" ? " free" : "") }, g); const t = el("text", { x: r1(p.x + 7), y: r1(p.y - 7), class: "pm-lab" }, g); t.textContent = name(i); });
-    if (h) drawHover(g, h, name(pts.length), v.w);
+    pts.forEach((p, i) => { el("circle", { cx: r1(p.x), cy: r1(p.y), r: 3.2, class: "pm-pt" + (p.kind === "free" ? " free" : "") }, g); pointLabel(g, on, p, name(i) + (v.values && i > 0 && i + 1 < pts.length ? cornerText(pts[i - 1], p, pts[i + 1]) : "")); });
+    for (let i = 1; i < pts.length; i++) segLabel(g, on, pts[i - 1], pts[i], name(i - 1) + name(i), v, [pts[i - 2], pts[i + 1]].filter(Boolean));
+    if (h) drawHover(g, h, name(pts.length), v.w, pts[pts.length - 1]);
   }
 
   const api = Object.freeze({ CORNER, EDGE, CHANCE, name, snap, boxTargets, pageTargets, angleAt, results, lines, text, draw, near, armsResult, armsLines, armsText, drawArms });

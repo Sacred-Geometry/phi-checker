@@ -271,6 +271,20 @@ for (const [f, src] of Object.entries(text)) {
         if (Math.abs(K.within1 - hit / N) > 1e-4 || !close(K.high, hi) || !close(K.low, lo)) bad('js/measure.js: CHANCE is wrong.');
         for (const s of ['+' + hi.toFixed(1) + '%', '−' + Math.abs(lo).toFixed(1) + '%', '1 ratio in ' + Math.round(N / hit)]) if (!page.includes(s)) bad(`index.html: "How close is close?" should say ${s}.`);
       }
+      // the drawing: every segment carries its length in px, and once measured its length against the 1; labels keep clear of each other
+      {
+        const node = (tag) => ({ tag, at: {}, kids: [], setAttribute(k, v) { this.at[k] = v; }, appendChild(n) { this.kids.push(n); }, replaceChildren() { this.kids = []; } });
+        mctx.document = { createElementNS: (ns, tag) => node(tag) };
+        const texts = (view, arms) => { const g = node('g'); (arms ? M.drawArms : M.draw)(g, view); return g.kids.filter((n) => n.tag === 'text').map((n) => ({ t: n.textContent, x: +n.at.x, y: +n.at.y })); };
+        const chain = [{ x: 100, y: 200 }, { x: 200, y: 200 }, { x: 200 + 100 * PHI * Math.cos(th), y: 200 + 100 * PHI * Math.sin(th) }];
+        const before = texts({ points: chain, unit: 100, w: 600, h: 500 }).map((n) => n.t), after = texts({ points: chain, unit: 100, values: true, guides: true, w: 600, h: 500 });
+        if (!before.includes('AB 100.0 px') || !before.includes('BC 161.8 px')) bad('js/measure.js: draw() must label each segment with its length in px.');
+        const said = after.map((n) => n.t);
+        if (!said.includes('1.000 = 1') || !said.includes('1.618 = Φ') || !said.includes('B 137.5°')) bad(`js/measure.js: once measured, draw() must show each length against the 1 and each corner's angle, got ${said.join(' | ')}.`);
+        const arms = texts({ v: chain[1], a: chain[0], b: chain[2], unit: 100, values: true, w: 600, h: 500 }, true).map((n) => n.t);
+        for (const s of ['VA 100.0 px', '1.000 = 1', 'VB 161.8 px', '1.618 = Φ', '137.51°']) if (!arms.includes(s)) bad(`js/measure.js: drawArms() must show ${s}, got ${arms.join(' | ')}.`);
+        for (const [i, p] of after.entries()) for (const q of after.slice(i + 1)) if (Math.abs(p.y - q.y) < 11 && Math.abs(p.x - q.x) < (p.t.length + q.t.length) * 3) bad(`js/measure.js: the labels ${p.t} and ${q.t} overlap.`);
+      }
       // the angle tool: a vertex and two arms laid exactly golden (arm B turned 137.5077…° clockwise from arm A), with the 1 at 100 px
       if (typeof M.armsResult !== 'function' || typeof M.armsLines !== 'function' || typeof M.armsText !== 'function' || typeof M.drawArms !== 'function') bad('js/measure.js: armsResult(), armsLines(), armsText() and drawArms() are missing.');
       else {
