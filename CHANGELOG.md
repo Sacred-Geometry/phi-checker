@@ -1,6 +1,14 @@
 # Changelog
 
-Phi Checker · Golden Calipers. Versions: the page and the release share the tag (`v1.4`); the extension's manifest says `1.4`, the desktop app `1.4.0`.
+Phi Checker · Golden Calipers. Versions: the page and the release share the tag (`v1.4.1`); the extension's manifest says `1.4.1`, the desktop app `1.4.1`.
+
+## 1.4.1 (December 27, 2026)
+
+Notes for the GitHub release: [docs/release-notes/v1.4.1.md](docs/release-notes/v1.4.1.md).
+
+- **Setting the 1 ends measuring by itself.** The second point lays the strip and turns Click to measure off, so there is no Done to press, the next click measures nothing, and the strip can be moved at once. To measure against the new 1, turn Click to measure on again.
+- **Page:** the drawing no longer jumps when the measuring controls under it open or close.
+- The measuring panel opens on the side that is clear of the strip's toolbar.
 
 ## 1.4 (December 27, 2026)
 

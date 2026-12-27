@@ -259,6 +259,7 @@ stage.addEventListener("pointerup", (e) => {
   if (!q || !measuring || e.pointerId !== q.id) return;
   const p = toLocal(e); if (Math.hypot(p[0] - q.p[0], p[1] - q.p[1]) >= 4) return;
   const k = snapAt(q.p, q.shift); addPoint(k); kc = [k.x, k.y];
+  if (!measuring) return;      // that point set the 1
   stage.focus({ preventScroll: true });   // back to the drawing, so the keys go on measuring rather than moving or hiding the frame
 });
 const endDrag = () => { if (dragI < 0) return; dragI = -1; counted(); drawMeasure(); if (shown) showResults(); };
@@ -403,12 +404,12 @@ $("o-onefree").addEventListener("click", () => ov.freeOne());
 setMode(P.mode, true);
 function addPoint(q) {
   if (one) {
-    // two points set the 1: the strip is laid on them, and measuring goes on in the mode it was in
+    // two points set the 1: the strip is laid on them, and measuring ends by itself, so the next click measures nothing
     pts.push({ x: q.x, y: q.y, kind: q.kind, label: q.label });
     if (pts.length < 2) { counted(); drawMeasure(); return; }
     const r = ov.setOne([pts[0].x, pts[0].y], [pts[1].x, pts[1].y]);
     if (!r.ok) { pts.pop(); status("The two points are too close together: place them at least " + r.min + " px apart."); drawMeasure(); return; }
-    setMode(P.mode); status("The 1 is now " + r.px.toFixed(1) + " px, and the strip runs on by powers of Φ. Click points to measure against it, or stop measuring (Escape) to move the strip.");
+    setMeasure(false); ov.focus();
     return;
   }
   if (angleOn()) {

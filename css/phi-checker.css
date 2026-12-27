@@ -222,4 +222,6 @@ footer p{margin:.3rem 0}
   header.site{gap:.2rem;padding-top:.5rem;padding-bottom:0}header nav{flex-wrap:nowrap;width:100%;justify-content:space-between;overflow-x:auto}header nav a{white-space:nowrap;min-height:40px;display:inline-flex;align-items:center;font-size:.86rem}
   html{scroll-padding-top:88px}}
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+/* the drawing stays where it is when the measuring controls under it come or go: without this the browser holds the text beside it still instead */
+main{overflow-anchor:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
