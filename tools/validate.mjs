@@ -97,7 +97,7 @@ else {
   }
   if (!/<html lang="en"/.test(page)) bad('index.html: <html lang="en"> is missing.');
   if (!/name="viewport"/.test(page)) bad('index.html: viewport meta is missing.');
-  if (!/By Giacomo Aureo/.test(page)) bad('index.html: the footer byline "By Giacomo Aureo" is missing.');
+  if (!/By Giacomo Aureo\. Made with AI\./.test(page)) bad('index.html: the footer byline "By Giacomo Aureo. Made with AI." is missing.');
   if (!/21st letter of the Greek alphabet/.test(page)) bad('index.html: the Φ and φ box must open by saying phi is the 21st letter of the Greek alphabet.');
   // S11: the tolerance note. The screen check link must be on the page and in the Size and screen box; the zoom wording must name browser zoom.
   const SCREEN = 'https://sacred-geometry.github.io/YinYangGenerator/';
@@ -599,7 +599,7 @@ const DESKTOP_CRATES = new Set(['tauri', 'tauri-build', 'tauri-plugin-global-sho
   const priv = text['privacy.html'] || '';
   if (!priv) bad('privacy.html is missing.');
   else {
-    if (!/By Giacomo Aureo/.test(priv)) bad('privacy.html: the footer byline is missing.');
+    if (!/By Giacomo Aureo\. Made with AI\./.test(priv)) bad('privacy.html: the footer byline is missing.');
     for (const w of ['no signup', 'no ads', 'no tracking', 'third-party', 'Nothing you measure is sent anywhere']) if (!new RegExp(w, 'i').test(priv)) bad(`privacy.html: must say "${w}".`);
     if (!/activeTab/.test(priv) || !/scripting/.test(priv)) bad('privacy.html: must name the extension permissions.');
   }
